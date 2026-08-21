@@ -1,0 +1,1428 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dominando la API de Qwen 3.8 Max · Tutorial Interactivo</title>
+<script>
+/* ===== NAVEGACIÓN SPA: definida en el HEAD para garantizar que exista siempre ===== */
+function goPage(id){
+  try{
+    var target=document.getElementById('page-'+id);
+    if(!target) return;
+    var pages=document.querySelectorAll('.page');
+    for(var i=0;i<pages.length;i++){ pages[i].classList.remove('active'); }
+    target.classList.add('active');
+    var btns=document.querySelectorAll('.nav-btn');
+    for(var j=0;j<btns.length;j++){
+      var b=btns[j];
+      if(b.getAttribute('data-page')===id){ b.classList.add('active'); b.setAttribute('aria-current','page'); }
+      else{ b.classList.remove('active'); b.removeAttribute('aria-current'); }
+    }
+    if(id==='creditos' && typeof mountCreditsSvg==='function'){ mountCreditsSvg(); }
+    window.scrollTo(0,0);
+    if(typeof updateProgress==='function'){ updateProgress(); }
+  }catch(err){ /* nunca bloquear la navegación */ }
+}
+</script>
+<style>
+:root{--bg:#0a0e1a;--card:#0f172a;--border:#1e3a5f;--accent:#00d4ff;--green:#22c55e;--amber:#f59e0b;--red:#ef4444;--purple:#a855f7;--text:#e2e8f0;--muted:#8fa6c4;--dim:#64748b;--mono:ui-monospace,'Cascadia Code',Consolas,'Courier New',monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,-apple-system,sans-serif;line-height:1.65;overflow-x:hidden}
+::selection{background:rgba(0,212,255,.3)}
+a{color:var(--accent)}
+button{font-family:inherit;cursor:pointer}
+#progressBar{position:fixed;top:0;left:0;height:4px;width:0%;z-index:300;background:linear-gradient(90deg,var(--accent),var(--purple));box-shadow:0 0 12px rgba(0,212,255,.7)}
+.nav{position:fixed;top:4px;left:0;right:0;z-index:200;height:58px;background:rgba(10,14,26,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;padding:0 12px}
+.brand{display:flex;align-items:center;gap:9px;flex-shrink:0;background:none;border:0;color:var(--text)}
+.brand-dot{width:12px;height:12px;border-radius:3px;background:linear-gradient(135deg,var(--accent),var(--purple));box-shadow:0 0 10px rgba(0,212,255,.8)}
+.brand-txt{font-weight:700;font-size:.88rem;letter-spacing:.07em;white-space:nowrap}
+.brand-txt b{color:var(--accent)}
+.nav-scroll{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:1;padding:4px 2px;-webkit-overflow-scrolling:touch}
+.nav-scroll::-webkit-scrollbar{display:none}
+.nav-btn{background:transparent;border:1px solid transparent;color:var(--muted);padding:8px 12px;border-radius:9px;font-size:.78rem;font-weight:600;white-space:nowrap;min-height:38px;transition:all .2s}
+.nav-btn:hover{color:var(--text);border-color:var(--border);background:rgba(30,58,95,.35)}
+.nav-btn.active{color:var(--accent);border-color:var(--accent);background:rgba(0,212,255,.1);box-shadow:inset 0 -2px 0 var(--accent)}
+.nav-btn.credits-btn{color:#d8b4fe;border-color:rgba(168,85,247,.5)}
+.nav-btn.credits-btn:hover,.nav-btn.credits-btn.active{color:#e9d5ff;border-color:var(--purple);background:rgba(168,85,247,.14);box-shadow:inset 0 -2px 0 var(--purple)}
+main{max-width:1180px;margin:0 auto;padding:86px 16px 60px}
+.page{display:none}
+.page.active{display:block;animation:pageIn .45s ease}
+@keyframes pageIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.cover-wrap{border:1px solid var(--border);border-radius:16px;overflow:hidden;background:#070b16;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+svg.portada{display:block;width:100%;height:auto}
+.badge-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:16px 0 14px}
+.badge{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:var(--card);color:var(--muted);font-size:.7rem;font-weight:700;letter-spacing:.13em;text-transform:uppercase;padding:6px 13px;border-radius:999px}
+.badge.acc{color:var(--accent);border-color:rgba(0,212,255,.45)}
+.badge.pur{color:#d8b4fe;border-color:rgba(168,85,247,.45)}
+.hero-title{text-align:center;font-size:clamp(1.7rem,4.6vw,3rem);font-weight:800;margin:22px 0 8px;background:linear-gradient(90deg,#fff,var(--accent) 55%,var(--purple));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.hero-sub{text-align:center;color:var(--muted);font-weight:600;margin-bottom:16px;font-size:clamp(.92rem,2vw,1.12rem)}
+.hero-desc{max-width:860px;margin:0 auto 20px;color:#b8c7de;text-align:center;font-size:.97rem}
+.quote{max-width:780px;margin:24px auto;border-left:4px solid var(--accent);background:linear-gradient(90deg,rgba(0,212,255,.09),transparent 70%);padding:16px 20px;border-radius:0 12px 12px 0;font-style:italic;color:#dbeafe}
+.quote small{display:block;margin-top:8px;font-style:normal;color:var(--muted);letter-spacing:.08em}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin:22px 0}
+.metric{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:15px 12px;text-align:center;transition:transform .2s,border-color .2s}
+.metric:hover{transform:translateY(-3px);border-color:var(--accent)}
+.metric .v{font-size:1.3rem;font-weight:800;color:var(--accent)}
+.metric .v.g{color:var(--green)}.metric .v.a{color:var(--amber)}.metric .v.p{color:var(--purple)}.metric .v.r{color:var(--red)}
+.metric .l{font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.09em;margin-top:5px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:14px 0}
+.chip{border:1px solid var(--border);background:rgba(15,23,42,.85);border-radius:999px;padding:6px 13px;font-size:.76rem;color:var(--muted);font-weight:600}
+.chip.c{color:var(--accent);border-color:rgba(0,212,255,.4)}.chip.g{color:var(--green);border-color:rgba(34,197,94,.4)}.chip.a{color:var(--amber);border-color:rgba(245,158,11,.4)}.chip.p{color:#d8b4fe;border-color:rgba(168,85,247,.4)}
+.sec-head{margin:6px 0 20px}
+.sec-head .tag{font-size:.68rem;color:var(--accent);letter-spacing:.22em;font-weight:700;text-transform:uppercase}
+.sec-head h2{font-size:clamp(1.25rem,3vw,1.7rem);font-weight:800;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0}
+.sec-head p{color:var(--muted);font-size:.92rem}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:16px}
+.card h3{font-size:1.05rem;margin-bottom:10px;color:#fff}
+.card h4{font-size:.95rem;margin:14px 0 8px;color:var(--accent)}
+.card p{color:#b8c7de;font-size:.93rem;margin-bottom:10px}
+.card ul,.card ol{color:#b8c7de;font-size:.93rem;padding-left:22px;margin:8px 0 12px}
+.card li{margin-bottom:6px}
+.card li::marker{color:var(--accent)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px;margin-bottom:16px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(225px,1fr));gap:14px;margin-bottom:16px}
+code.inl{font-family:var(--mono);font-size:.84em;color:#7dd3fc;background:rgba(0,212,255,.07);border:1px solid rgba(0,212,255,.18);border-radius:5px;padding:1px 6px;word-break:break-word}
+.callout{border-radius:10px;padding:14px 16px;margin:14px 0;border:1px solid;border-left-width:5px;font-size:.9rem}
+.callout b.t{display:block;font-size:.72rem;letter-spacing:.17em;text-transform:uppercase;margin-bottom:6px}
+.callout p{margin:0;color:#c6d4e8}
+.callout.info{background:rgba(0,212,255,.06);border-color:rgba(0,212,255,.35);border-left-color:var(--accent)}
+.callout.info b.t{color:var(--accent)}
+.callout.ejemplo{background:rgba(34,197,94,.06);border-color:rgba(34,197,94,.35);border-left-color:var(--green)}
+.callout.ejemplo b.t{color:var(--green)}
+.callout.advertencia{background:rgba(245,158,11,.06);border-color:rgba(245,158,11,.35);border-left-color:var(--amber)}
+.callout.advertencia b.t{color:var(--amber)}
+.callout.error{background:rgba(239,68,68,.06);border-color:rgba(239,68,68,.35);border-left-color:var(--red)}
+.callout.error b.t{color:var(--red)}
+.codebox{background:#060a14;border:1px solid var(--border);border-radius:10px;overflow:hidden;margin:12px 0}
+.cb-head{display:flex;align-items:center;gap:7px;padding:8px 13px;background:rgba(30,58,95,.3);border-bottom:1px solid var(--border);font-size:.7rem;letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
+.cb-dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+.codebox pre{padding:14px 15px;overflow-x:auto;font-family:var(--mono);font-size:.79rem;line-height:1.6;color:#a5d8ff;tab-size:4}
+.codebox .cm{color:#5b7a9d}.codebox .st{color:#86efac}.codebox .kw{color:#c4b5fd}
+.flow{display:flex;align-items:stretch;flex-wrap:wrap;justify-content:center;margin:16px 0}
+.flow-node{background:#0b1424;border:1.5px solid var(--border);border-radius:12px;padding:13px 14px;min-width:135px;max-width:200px;text-align:center;flex:1;transition:border-color .2s,transform .2s}
+.flow-node:hover{border-color:var(--accent);transform:translateY(-3px)}
+.flow-node b{display:block;font-size:.84rem;color:#fff;margin-bottom:3px}
+.flow-node span{font-size:.7rem;color:var(--muted)}
+.flow-node.hl{border-color:rgba(0,212,255,.6);box-shadow:0 0 16px rgba(0,212,255,.14)}
+.flow-node.pp{border-color:rgba(168,85,247,.55)}
+.flow-node.gg{border-color:rgba(34,197,94,.55)}
+.flow-node.aa{border-color:rgba(245,158,11,.55)}
+.flow-arrow{display:flex;align-items:center;color:var(--accent);font-size:1.3rem;padding:0 7px}
+.table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:10px;margin:12px 0}
+table{width:100%;border-collapse:collapse;font-size:.84rem;min-width:560px}
+th{background:rgba(30,58,95,.45);color:var(--accent);text-align:left;padding:10px 12px;font-size:.7rem;letter-spacing:.11em;text-transform:uppercase;border-bottom:1px solid var(--border)}
+td{padding:10px 12px;border-bottom:1px solid rgba(30,58,95,.5);color:#b8c7de;vertical-align:top}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(0,212,255,.035)}
+.steps{counter-reset:st;margin:12px 0}
+.step{display:flex;gap:13px;margin-bottom:11px;background:#0b1424;border:1px solid var(--border);border-radius:10px;padding:12px 14px}
+.step-num{counter-increment:st;flex-shrink:0;width:33px;height:33px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-weight:800;color:#04121c;background:linear-gradient(135deg,var(--accent),#38bdf8)}
+.step-num.g{background:linear-gradient(135deg,var(--green),#4ade80)}
+.step-num.a{background:linear-gradient(135deg,var(--amber),#fbbf24)}
+.step-num.p{background:linear-gradient(135deg,var(--purple),#c084fc)}
+.step-num::before{content:counter(st)}
+.step p{margin:0;color:#b8c7de;font-size:.9rem}
+.step b{color:#fff}
+details.acc{background:var(--card);border:1px solid var(--border);border-radius:10px;margin-bottom:10px;overflow:hidden}
+details.acc[open]{border-color:rgba(0,212,255,.5)}
+details.acc summary{list-style:none;cursor:pointer;padding:13px 15px;font-weight:700;font-size:.9rem;display:flex;align-items:center;gap:10px;color:#dbeafe;min-height:44px}
+details.acc summary::-webkit-details-marker{display:none}
+details.acc summary::after{content:"▾";margin-left:auto;color:var(--accent);transition:transform .25s}
+details.acc[open] summary::after{transform:rotate(180deg)}
+.acc-body{padding:2px 15px 15px;color:#b8c7de;font-size:.9rem}
+.q-ico{flex-shrink:0;width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:.8rem;background:rgba(0,212,255,.12);border:1px solid rgba(0,212,255,.3)}
+.q-ico.g{background:rgba(34,197,94,.12);border-color:rgba(34,197,94,.35)}
+.q-ico.p{background:rgba(168,85,247,.12);border-color:rgba(168,85,247,.35)}
+.calc{background:#0b1424;border:1px dashed rgba(0,212,255,.4);border-radius:12px;padding:18px;margin:14px 0}
+.calc-row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:12px}
+.calc label{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;display:block;margin-bottom:5px}
+.calc input[type=number]{background:#060a14;border:1px solid var(--border);color:var(--accent);border-radius:8px;padding:10px 12px;font-family:var(--mono);font-size:.95rem;width:170px;max-width:100%}
+.btn{background:linear-gradient(135deg,var(--accent),#0ea5e9);color:#04121c;border:none;border-radius:9px;padding:11px 20px;font-weight:800;font-size:.84rem;min-height:42px;transition:transform .15s}
+.btn:hover{transform:translateY(-2px)}
+.calc-out{background:#060a14;border:1px solid var(--border);border-radius:9px;padding:13px;font-family:var(--mono);font-size:.84rem;color:#86efac;white-space:pre-wrap}
+.ref-search{width:100%;background:#060a14;border:1px solid var(--border);border-radius:10px;padding:12px 15px;color:var(--text);font-size:.95rem;margin-bottom:14px;font-family:inherit}
+.ref-search:focus{outline:none;border-color:var(--accent)}
+ul.ref-list{list-style:none}
+ul.ref-list li.cat{font-size:.72rem;letter-spacing:.18em;text-transform:uppercase;color:var(--purple);font-weight:800;margin:16px 0 8px;border-bottom:1px solid rgba(168,85,247,.25);padding-bottom:5px}
+a.ref-item{display:block;text-decoration:none;background:#0b1424;border:1px solid var(--border);border-radius:9px;padding:9px 13px;margin-bottom:6px;transition:border-color .2s}
+a.ref-item:hover{border-color:var(--accent)}
+.ref-title{display:block;color:#dbeafe;font-size:.85rem;font-weight:600}
+.ref-url{display:block;color:var(--dim);font-size:.7rem;font-family:var(--mono);word-break:break-all;margin-top:2px}
+.credits-card{background:linear-gradient(160deg,#0f172a,#0b1226);border:1px solid rgba(168,85,247,.4);border-radius:14px;padding:26px;text-align:center;margin-top:20px}
+.credits-card .author{font-size:1.5rem;font-weight:800;color:#e9d5ff;margin:8px 0 2px}
+.credits-card .role{color:var(--muted);font-size:.82rem;letter-spacing:.14em;text-transform:uppercase}
+.latin{margin-top:16px;font-style:italic;color:var(--accent);font-size:1.05rem}
+footer{border-top:1px solid var(--border);background:#070b16;margin-top:40px;padding:28px 16px;text-align:center}
+footer p{color:var(--muted);font-size:.85rem;margin:5px 0}
+footer .lat{color:var(--accent);font-style:italic}
+#btnTop{position:fixed;bottom:20px;right:20px;width:48px;height:48px;border-radius:12px;z-index:250;background:linear-gradient(135deg,var(--accent),var(--purple));color:#04121c;border:none;font-size:1.2rem;opacity:0;pointer-events:none;transform:translateY(14px);transition:all .3s;box-shadow:0 8px 22px rgba(0,212,255,.35)}
+#btnTop.show{opacity:1;pointer-events:auto;transform:none}
+.flowline{stroke-dasharray:10 16;animation:dashmove 1.15s linear infinite}
+@keyframes dashmove{to{stroke-dashoffset:-26}}
+@media (max-width:760px){
+main{padding:80px 11px 50px}
+.brand-txt span.hs{display:none}
+.flow{flex-direction:column;align-items:center}
+.flow-node{width:100%;max-width:340px}
+.flow-arrow{transform:rotate(90deg);padding:3px 0}
+.card{padding:15px}
+.calc-row{flex-direction:column;align-items:stretch}
+.calc input[type=number]{width:100%}
+}
+@media (prefers-reduced-motion:reduce){
+*{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}
+.flowline{animation:none}
+}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+</style>
+</head>
+<body>
+
+<div id="progressBar" role="progressbar" aria-label="Progreso de lectura"></div>
+
+<nav class="nav" aria-label="Navegación principal">
+  <button type="button" class="brand" onclick="goPage('home')" aria-label="Ir al inicio"><span class="brand-dot"></span><span class="brand-txt">QWEN<b>3.8</b> MAX <span class="hs" style="color:var(--dim)">· API GUIDE</span></span></button>
+  <div class="nav-scroll">
+    <button type="button" class="nav-btn active" data-page="home" onclick="goPage('home')">INICIO</button>
+    <button type="button" class="nav-btn" data-page="s1" onclick="goPage('s1')">01 · MODELO</button>
+    <button type="button" class="nav-btn" data-page="s2" onclick="goPage('s2')">02 · CONFIGURACIÓN</button>
+    <button type="button" class="nav-btn" data-page="s3" onclick="goPage('s3')">03 · SEGURIDAD</button>
+    <button type="button" class="nav-btn" data-page="s4" onclick="goPage('s4')">04 · OPENAI &amp; PARÁMETROS</button>
+    <button type="button" class="nav-btn" data-page="s5" onclick="goPage('s5')">05 · CONTEXTO</button>
+    <button type="button" class="nav-btn" data-page="s6" onclick="goPage('s6')">06 · STREAMING &amp; JSON</button>
+    <button type="button" class="nav-btn" data-page="s7" onclick="goPage('s7')">07 · AVANZADO</button>
+    <button type="button" class="nav-btn" data-page="s8" onclick="goPage('s8')">08 · AGENTES</button>
+    <button type="button" class="nav-btn" data-page="s9" onclick="goPage('s9')">09 · COSTES &amp; ERRORES</button>
+    <button type="button" class="nav-btn" data-page="s10" onclick="goPage('s10')">10 · PRÁCTICA</button>
+    <button type="button" class="nav-btn" data-page="refs" onclick="goPage('refs')">REFERENCIAS</button>
+    <button type="button" class="nav-btn credits-btn" data-page="creditos" onclick="goPage('creditos')">★ CRÉDITOS</button>
+  </div>
+</nav>
+
+<main>
+
+<!-- ============ HOME ============ -->
+<section class="page active" id="page-home">
+<div class="badge-row">
+  <span class="badge acc">⚡ Tutorial técnico interactivo</span>
+  <span class="badge pur">🤖 API &amp; Agentes de IA</span>
+  <span class="badge">📘 Manual para desarrolladores</span>
+</div>
+
+<div class="cover-wrap">
+<svg class="portada" viewBox="0 0 1600 900" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" role="img" aria-label="Portada animada: flujo de la API de Qwen 3.8 Max">
+<defs>
+<linearGradient id="qgBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1630"/><stop offset="1" stop-color="#060a16"/></linearGradient>
+<linearGradient id="qgTitle" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#00d4ff"/><stop offset="1" stop-color="#a855f7"/></linearGradient>
+<radialGradient id="qgCore" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#123a58"/><stop offset="1" stop-color="#0f172a"/></radialGradient>
+<radialGradient id="qgHaloC" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#00d4ff" stop-opacity=".2"/><stop offset="1" stop-color="#00d4ff" stop-opacity="0"/></radialGradient>
+<radialGradient id="qgHaloP" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#a855f7" stop-opacity=".16"/><stop offset="1" stop-color="#a855f7" stop-opacity="0"/></radialGradient>
+<pattern id="qgGrid" width="46" height="46" patternUnits="userSpaceOnUse"><path d="M46 0H0V46" fill="none" stroke="#16294a" stroke-width="1" opacity=".4"/></pattern>
+<filter id="qgGlow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<path id="qgPipe" d="M300 470 H1300" fill="none"/>
+<path id="qgDown" d="M1022 548 C 995 640 995 690 1002 754" fill="none"/>
+<path id="qgUp" d="M1118 754 C 1125 690 1125 640 1098 548" fill="none"/>
+</defs>
+<rect x="0" y="0" width="1600" height="900" fill="url(#qgBg)"/>
+<rect x="0" y="0" width="1600" height="900" fill="url(#qgGrid)" opacity=".5"/>
+<circle cx="220" cy="140" r="300" fill="url(#qgHaloC)"/>
+<circle cx="1400" cy="760" r="330" fill="url(#qgHaloP)"/>
+<rect x="10" y="10" width="1580" height="3" fill="#00d4ff" opacity=".08"><animate attributeName="y" values="12;882;12" dur="9s" repeatCount="indefinite"/></rect>
+<rect x="60" y="34" width="240" height="30" rx="15" fill="none" stroke="#1e3a5f"/>
+<text x="180" y="54" text-anchor="middle" font-size="13" letter-spacing="2" fill="#8fa6c4" font-family="Segoe UI, sans-serif">MODELO FRONTERIZO · MoE</text>
+<rect x="1300" y="34" width="240" height="30" rx="15" fill="none" stroke="#1e3a5f"/>
+<text x="1420" y="54" text-anchor="middle" font-size="13" letter-spacing="2" fill="#8fa6c4" font-family="Segoe UI, sans-serif">MANUAL TÉCNICO · DARK UI</text>
+<text x="800" y="112" text-anchor="middle" font-size="64" font-weight="800" letter-spacing="6" fill="url(#qgTitle)" font-family="Segoe UI, sans-serif">QWEN 3.8 MAX</text>
+<text x="800" y="152" text-anchor="middle" font-size="20" letter-spacing="4" fill="#8fb8d8" font-family="Segoe UI, sans-serif">GUÍA PARA DESARROLLADORES · API · APLICACIONES · AGENTES DE IA</text>
+<text x="800" y="186" text-anchor="middle" font-size="14" fill="#64748b" font-family="Segoe UI, sans-serif">2.4 billones de parámetros · 95 mil millones activos por token · 1M de contexto</text>
+<path d="M300 470 H1300" stroke="#1e3a5f" stroke-width="4" fill="none"/>
+<path class="flowline" d="M300 470 H1300" stroke="#00d4ff" stroke-width="2" fill="none" opacity=".8"/>
+<path d="M1022 548 C 995 640 995 690 1002 754" stroke="#1e3a5f" stroke-width="3" fill="none"/>
+<path class="flowline" d="M1022 548 C 995 640 995 690 1002 754" stroke="#f59e0b" stroke-width="2" fill="none" opacity=".7"/>
+<path d="M1118 754 C 1125 690 1125 640 1098 548" stroke="#1e3a5f" stroke-width="3" fill="none"/>
+<path class="flowline" d="M1118 754 C 1125 690 1125 640 1098 548" stroke="#22c55e" stroke-width="2" fill="none" opacity=".7"/>
+<circle r="7" fill="#00d4ff" filter="url(#qgGlow)"><animateMotion dur="3.6s" begin="0s" repeatCount="indefinite"><mpath href="#qgPipe" xlink:href="#qgPipe"/></animateMotion></circle>
+<circle r="5" fill="#7dd3fc" filter="url(#qgGlow)"><animateMotion dur="3.6s" begin="1.2s" repeatCount="indefinite"><mpath href="#qgPipe" xlink:href="#qgPipe"/></animateMotion></circle>
+<circle r="6" fill="#a855f7" filter="url(#qgGlow)"><animateMotion dur="3.6s" begin="2.4s" repeatCount="indefinite"><mpath href="#qgPipe" xlink:href="#qgPipe"/></animateMotion></circle>
+<circle r="6" fill="#f59e0b" filter="url(#qgGlow)"><animateMotion dur="2.4s" begin="0.4s" repeatCount="indefinite"><mpath href="#qgDown" xlink:href="#qgDown"/></animateMotion></circle>
+<circle r="6" fill="#f59e0b" filter="url(#qgGlow)"><animateMotion dur="2.4s" begin="1.6s" repeatCount="indefinite"><mpath href="#qgDown" xlink:href="#qgDown"/></animateMotion></circle>
+<circle r="6" fill="#22c55e" filter="url(#qgGlow)"><animateMotion dur="2.4s" begin="1s" repeatCount="indefinite"><mpath href="#qgUp" xlink:href="#qgUp"/></animateMotion></circle>
+<rect x="60" y="385" width="240" height="170" rx="14" fill="#0f172a" stroke="#1e3a5f" stroke-width="1.5"/>
+<text x="180" y="420" text-anchor="middle" font-size="19" font-weight="700" fill="#e2e8f0" font-family="Segoe UI, sans-serif">APLICACIÓN</text>
+<text x="180" y="442" text-anchor="middle" font-size="12" fill="#7d93b2" font-family="Segoe UI, sans-serif">(Cliente · Python · Web · CLI)</text>
+<rect x="88" y="460" height="8" rx="4" fill="#00d4ff"><animate attributeName="width" values="0;120;120;0" keyTimes="0;.2;.85;1" dur="5s" begin="0s" repeatCount="indefinite"/></rect>
+<rect x="88" y="478" height="8" rx="4" fill="#22c55e"><animate attributeName="width" values="0;155;155;0" keyTimes="0;.2;.85;1" dur="5s" begin=".5s" repeatCount="indefinite"/></rect>
+<rect x="88" y="496" height="8" rx="4" fill="#a855f7"><animate attributeName="width" values="0;95;95;0" keyTimes="0;.2;.85;1" dur="5s" begin="1s" repeatCount="indefinite"/></rect>
+<rect x="88" y="514" height="8" rx="4" fill="#38bdf8"><animate attributeName="width" values="0;135;135;0" keyTimes="0;.2;.85;1" dur="5s" begin="1.5s" repeatCount="indefinite"/></rect>
+<rect x="380" y="385" width="200" height="170" rx="14" fill="#0f172a" stroke="#1e3a5f" stroke-width="1.5"/>
+<text x="480" y="420" text-anchor="middle" font-size="19" font-weight="700" fill="#e2e8f0" font-family="Segoe UI, sans-serif">API KEY</text>
+<text x="480" y="442" text-anchor="middle" font-size="12" fill="#7d93b2" font-family="Segoe UI, sans-serif">Bearer · Autorización</text>
+<path d="M480 458 l26 9 v20 c0 17-11 28-26 34 c-15-6-26-17-26-34 v-20 z" fill="none" stroke="#f59e0b" stroke-width="2.5"/>
+<circle cx="480" cy="486" r="6" fill="#f59e0b"><animate attributeName="opacity" values="1;.4;1" dur="1.6s" repeatCount="indefinite"/></circle>
+<rect x="477.5" y="489" width="5" height="13" rx="2" fill="#f59e0b"/>
+<circle cx="480" cy="490" r="34" fill="none" stroke="#f59e0b" opacity=".6"><animate attributeName="r" values="32;52" dur="2s" repeatCount="indefinite"/><animate attributeName="opacity" values=".6;0" dur="2s" repeatCount="indefinite"/></circle>
+<rect x="640" y="385" width="200" height="170" rx="14" fill="#0f172a" stroke="#1e3a5f" stroke-width="1.5"/>
+<text x="740" y="420" text-anchor="middle" font-size="19" font-weight="700" fill="#e2e8f0" font-family="Segoe UI, sans-serif">ENDPOINT</text>
+<text x="740" y="442" text-anchor="middle" font-size="12" fill="#7d93b2" font-family="Segoe UI, sans-serif">URL Base · /api/v1</text>
+<text x="740" y="486" text-anchor="middle" font-size="26" fill="#00d4ff" font-family="Consolas, monospace">{ }</text>
+<text x="740" y="516" text-anchor="middle" font-size="11" fill="#00d4ff" font-family="Consolas, monospace">dashscope.aliyuncs.com</text>
+<text x="740" y="534" text-anchor="middle" font-size="10" fill="#7d93b2" font-family="Consolas, monospace">compatible-mode/v1</text>
+<text x="1060" y="300" text-anchor="middle" font-size="14" fill="#a855f7" font-family="Consolas, monospace">&lt;think&gt; razonamiento profundo &lt;/think&gt;<animate attributeName="opacity" values=".35;1;.35" dur="2.4s" repeatCount="indefinite"/></text>
+<circle cx="1060" cy="470" r="118" fill="none" stroke="#1e3a5f" stroke-width="1.5" stroke-dasharray="4 8"><animateTransform attributeName="transform" type="rotate" from="0 1060 470" to="360 1060 470" dur="26s" repeatCount="indefinite"/></circle>
+<circle cx="1060" cy="470" r="96" fill="none" stroke="#00d4ff" stroke-width="1" opacity=".35" stroke-dasharray="2 10"><animateTransform attributeName="transform" type="rotate" from="360 1060 470" to="0 1060 470" dur="18s" repeatCount="indefinite"/></circle>
+<circle cx="1060" cy="470" r="82" fill="url(#qgCore)" stroke="#00d4ff" stroke-width="2" filter="url(#qgGlow)"/>
+<text x="1060" y="460" text-anchor="middle" font-size="23" font-weight="800" fill="#ffffff" font-family="Segoe UI, sans-serif">QWEN 3.8 MAX</text>
+<text x="1060" y="484" text-anchor="middle" font-size="13" fill="#7de3ff" font-family="Segoe UI, sans-serif">MoE · Router · 2.4T</text>
+<text x="1060" y="504" text-anchor="middle" font-size="11" fill="#8fa6c4" font-family="Segoe UI, sans-serif">~95B activos/token</text>
+<g>
+<circle cx="1200" cy="470" r="7" fill="#00d4ff"><animate attributeName="opacity" values=".2;1;.2" dur="2.4s" begin="0s" repeatCount="indefinite"/></circle>
+<circle cx="1181" cy="540" r="7" fill="#22c55e"><animate attributeName="opacity" values=".2;1;.2" dur="2.4s" begin=".2s" repeatCount="indefinite"/></circle>
+<circle cx="1130" cy="591" r="7" fill="#00d4ff"><animate attributeName="opacity" values=".2;1;.2" dur="2.4s" begin=".4s" repeatCount="indefinite"/></circle>
+<circle cx="1060" cy="610" r="7" fill="#a855f7"><animate attributeName="opacity" values=".2;1;.2" dur="2.4s" begin=".6s" repeatCount="indefinite"/></circle>
+<circle cx="990" cy="591" r="7" fill="#22c55e"><animate attributeName="opacity" values=".2;1;.2" dur="2.4s" begin=".8s" repeatCount="indefinite"/></circle>
+<circle cx="939" cy="540" r="7" fill="#00d4ff"><animate attributeName="opacity" values=".2;1;.2" dur="2.4s" begin="1s" repeatCount="indefinite"/></circle>
+<circle cx="920" cy="470" r="7" fill="#a855f7"><animate attributeName="opacity" values=".2;1;.2" dur="2.4s" begin="1.2s" repeatCount="indefinite"/></circle>
+<circle cx="939" cy="400" r="7" fill="#00d4ff"><animate attributeName="opacity" values=".2;1;.2" dur="2.4s" begin="1.4s" repeatCount="indefinite"/></circle>
+<circle cx="990" cy="349" r="7" fill="#22c55e"><animate attributeName="opacity" values=".2;1;.2" dur="2.4s" begin="1.6s" repeatCount="indefinite"/></circle>
+<circle cx="1060" cy="330" r="7" fill="#00d4ff"><animate attributeName="opacity" values=".2;1;.2" dur="2.4s" begin="1.8s" repeatCount="indefinite"/></circle>
+<circle cx="1130" cy="349" r="7" fill="#a855f7"><animate attributeName="opacity" values=".2;1;.2" dur="2.4s" begin="2s" repeatCount="indefinite"/></circle>
+<circle cx="1181" cy="400" r="7" fill="#22c55e"><animate attributeName="opacity" values=".2;1;.2" dur="2.4s" begin="2.2s" repeatCount="indefinite"/></circle>
+</g>
+<rect x="1300" y="385" width="240" height="170" rx="14" fill="#0f172a" stroke="#1e3a5f" stroke-width="1.5"/>
+<text x="1420" y="420" text-anchor="middle" font-size="19" font-weight="700" fill="#e2e8f0" font-family="Segoe UI, sans-serif">RESPUESTA</text>
+<text x="1420" y="442" text-anchor="middle" font-size="12" fill="#7d93b2" font-family="Segoe UI, sans-serif">JSON · Streaming</text>
+<text x="1330" y="516" font-size="42" fill="#22c55e" font-family="Consolas, monospace">{</text>
+<rect x="1360" y="458" height="9" rx="4" fill="#38bdf8"><animate attributeName="width" values="0;150;150;0" keyTimes="0;.2;.85;1" dur="4.5s" begin="0s" repeatCount="indefinite"/></rect>
+<rect x="1360" y="478" height="9" rx="4" fill="#86efac"><animate attributeName="width" values="0;118;118;0" keyTimes="0;.2;.85;1" dur="4.5s" begin=".6s" repeatCount="indefinite"/></rect>
+<rect x="1360" y="498" height="9" rx="4" fill="#38bdf8"><animate attributeName="width" values="0;160;160;0" keyTimes="0;.2;.85;1" dur="4.5s" begin="1.2s" repeatCount="indefinite"/></rect>
+<rect x="1360" y="518" height="9" rx="4" fill="#c4b5fd"><animate attributeName="width" values="0;90;90;0" keyTimes="0;.2;.85;1" dur="4.5s" begin="1.8s" repeatCount="indefinite"/></rect>
+<text x="1420" y="546" text-anchor="middle" font-size="10" fill="#7d93b2" font-family="Consolas, monospace">text/event-stream</text>
+<rect x="940" y="758" width="240" height="92" rx="12" fill="#0f172a" stroke="#1e3a5f" stroke-width="1.5"/>
+<text x="1060" y="792" text-anchor="middle" font-size="17" font-weight="700" fill="#e2e8f0" font-family="Segoe UI, sans-serif">HERRAMIENTAS</text>
+<text x="1060" y="814" text-anchor="middle" font-size="12" fill="#7d93b2" font-family="Segoe UI, sans-serif">API · DB · Código · Web</text>
+<text x="1060" y="834" text-anchor="middle" font-size="10" fill="#f59e0b" font-family="Consolas, monospace">tools · tool_choice ⇄ resultado</text>
+<g font-family="Segoe UI, sans-serif" font-size="13" font-weight="600">
+<rect x="60" y="826" width="170" height="34" rx="17" fill="none" stroke="rgba(0,212,255,.55)"/><text x="145" y="848" text-anchor="middle" fill="#00d4ff">1M CONTEXTO</text>
+<rect x="245" y="826" width="225" height="34" rx="17" fill="none" stroke="rgba(34,197,94,.55)"/><text x="357" y="848" text-anchor="middle" fill="#22c55e">131.072 TOKENS SALIDA</text>
+<rect x="485" y="826" width="180" height="34" rx="17" fill="none" stroke="rgba(168,85,247,.55)"/><text x="575" y="848" text-anchor="middle" fill="#c084fc">STREAMING SSE</text>
+<rect x="680" y="826" width="170" height="34" rx="17" fill="none" stroke="rgba(245,158,11,.55)"/><text x="765" y="848" text-anchor="middle" fill="#f59e0b">JSON SCHEMA</text>
+<rect x="1300" y="826" width="240" height="34" rx="17" fill="none" stroke="rgba(0,212,255,.55)"/><text x="1420" y="848" text-anchor="middle" fill="#00d4ff" font-family="Consolas, monospace">model: qwen3.8-max</text>
+</g>
+<rect x="8" y="8" width="1584" height="884" rx="20" fill="none" stroke="#1e3a5f" stroke-width="2"/>
+<rect x="8" y="8" width="1584" height="884" rx="20" fill="none" stroke="#00d4ff" stroke-width="1" opacity=".22"/>
+</svg>
+</div>
+
+<h1 class="hero-title">Dominando la API de Qwen 3.8 Max</h1>
+<p class="hero-sub">Guía Definitiva para Desarrolladores · Aplicaciones y Agentes de IA</p>
+<p class="hero-desc">Informe técnico exhaustivo sobre el uso de la API de <strong>Qwen 3.8 Max</strong>, diseñado para desarrolladores e ingenieros de IA que buscan integrar esta potente tecnología en sus aplicaciones y sistemas autónomos. Basándose exclusivamente en la documentación oficial y fuentes técnicas verificadas, el tutorial abarca desde la configuración inicial hasta la construcción de agentes complejos, pasando por capacidades avanzadas como la llamada a herramientas, la salida estructurada y el razonamiento controlado. Cada sección está meticulosamente detallada para servir tanto como <em>manual de aprendizaje progresivo</em> como <em>referencia técnica</em> para consultas profesionales.</p>
+
+<blockquote class="quote">«Si no puedes explicarlo de forma sencilla, es que no lo entiendes lo suficientemente bien.»<small>— CITA DESTACADA DEL TUTORIAL</small></blockquote>
+
+<div class="metrics">
+<div class="metric"><div class="v">2.4T</div><div class="l">Parámetros totales (MoE)</div></div>
+<div class="metric"><div class="v g">~95B</div><div class="l">Activos por token</div></div>
+<div class="metric"><div class="v p">1.000.000</div><div class="l">Tokens de contexto</div></div>
+<div class="metric"><div class="v a">131.072</div><div class="l">Tokens máx. de salida</div></div>
+<div class="metric"><div class="v">$2.00</div><div class="l">por M tokens entrada</div></div>
+<div class="metric"><div class="v r">$6.00</div><div class="l">por M tokens salida</div></div>
+</div>
+
+<div class="chips">
+<span class="chip c">model: "qwen3.8-max"</span>
+<span class="chip g">Compatible con API de OpenAI</span>
+<span class="chip a">Streaming SSE</span>
+<span class="chip p">JSON Schema</span>
+<span class="chip c">reasoning_effort</span>
+<span class="chip g">Function Calling</span>
+<span class="chip a">Multimodal</span>
+</div>
+<div class="chips">
+<span class="chip">📅 Fecha: <strong style="color:#fff">21/08/2026</strong></span>
+<span class="chip">🕗 Hora: <strong style="color:#fff">08:32:47</strong></span>
+</div>
+</section>
+
+<!-- ============ 01 MODELO ============ -->
+<section class="page" id="page-s1">
+<div class="sec-head"><span class="tag">Sección 01</span><h2>🧠 Introducción al Modelo y su Arquitectura de API</h2><p>Qué es Qwen 3.8 Max, su arquitectura MoE y el flujo completo de una solicitud a la API.</p></div>
+
+<div class="card">
+<h3>🚀 ¿Qué es Qwen 3.8 Max?</h3>
+<p>Qwen 3.8 Max representa la <strong>evolución más reciente y poderosa de la serie Qwen</strong>, posicionándose como un <strong>modelo de lenguaje de gran tamaño (LLM) fronterizo</strong>. Su diseño está orientado a dominios exigentes como la <strong>codificación avanzada</strong>, el <strong>trabajo profesional</strong>, la <strong>investigación</strong> y las <strong>tareas agénticas a largo plazo</strong>.</p>
+<p>Es crucial entender que Qwen 3.8 Max <strong>no es simplemente un aumento de escala</strong> de versiones anteriores; se trata de un modelo con características y optimizaciones específicas para resolver problemas complejos que antes estaban fuera del alcance de los LLMs generales. Su arquitectura se fundamenta en la de <strong>Qwen 3.5</strong>, pero escalada a una escala sin precedentes.</p>
+</div>
+
+<div class="grid2">
+<div class="card">
+<h3>🧬 Arquitectura Mixture-of-Experts (MoE)</h3>
+<ul>
+<li><strong>Total de parámetros:</strong> 2.4 billones (modelo MoE).</li>
+<li><strong>Parámetros activos:</strong> solo activa aproximadamente <strong>95 mil millones</strong> por token procesado.</li>
+<li>Esto le permite aprovechar <strong>infraestructuras a escala de nube</strong> sin requerir un clúster inalcanzable para la mayoría.</li>
+<li>Esta combinación de tamaño masivo y eficiencia computacional le permite ofrecer un <strong>rendimiento superior</strong> en tareas que requieren una profunda comprensión y razonamiento.</li>
+</ul>
+<div class="callout info"><b class="t">ℹ️ Info</b><p>A diferencia de sus hermanos más pequeños como el modelo de <strong>27B</strong>, que también es multimodal y tiene capacidades robustas, Qwen 3.8 Max está diseñado para ser el <strong>pilar de aplicaciones empresariales y sistemas de IA de alto rendimiento</strong>.</p></div>
+</div>
+<div class="card">
+<h3>🔑 Concepto clave: el «token»</h3>
+<p>La unidad fundamental de medida en este proceso es el <strong>«token»</strong>, que es aproximadamente <strong>0.75 palabras en inglés</strong>.</p>
+<p>Cada token de <strong>entrada</strong> (parte de la pregunta y el contexto) y cada token de <strong>salida</strong> (la respuesta del modelo) incurre en un coste y consume recursos, por lo que su gestión es crítica para el <strong>rendimiento y la economía</strong> de la aplicación.</p>
+</div>
+</div>
+
+<div class="card">
+<h3>🔗 Flujo de la API: de tu aplicación a la respuesta</h3>
+<p>La interacción con Qwen 3.8 Max se produce a través de su API, que constituye una <strong>puerta de entrada programática</strong> al poder del modelo. El flujo de trabajo general sigue una cadena de dependencias clara:</p>
+<div class="flow">
+<div class="flow-node hl"><b>📱 Aplicación</b><span>(Cliente)</span></div>
+<div class="flow-arrow">→</div>
+<div class="flow-node aa"><b>🔑 API Key</b><span>(Clave de Autorización)</span></div>
+<div class="flow-arrow">→</div>
+<div class="flow-node pp"><b>🌐 Endpoint</b><span>(URL Base)</span></div>
+<div class="flow-arrow">→</div>
+<div class="flow-node hl"><b>🧠 Qwen 3.8 Max</b><span>(Modelo · Tokens)</span></div>
+<div class="flow-arrow">→</div>
+<div class="flow-node gg"><b>📦 Respuesta</b><span>(JSON o Streaming)</span></div>
+</div>
+<div class="steps">
+<div class="step"><div class="step-num"></div><p><b>La solicitud parte del cliente.</b> El proceso comienza cuando la aplicación o cliente, ya sea una aplicación web, un script de Python o una utilidad de terminal, envía una solicitud a uno de los puntos de conexión de la API de Qwen.</p></div>
+<div class="step"><div class="step-num a"></div><p><b>Autorización mediante API Key.</b> Esta solicitud debe estar autorizada mediante una API Key, que actúa como un <em>pasaporte digital</em> para acceder al servicio.</p></div>
+<div class="step"><div class="step-num p"></div><p><b>El endpoint dirige la solicitud.</b> El punto de conexión o URL base dirige la solicitud al servicio correcto; por ejemplo, <code class="inl">https://dashscope.aliyuncs.com/api/v1</code> para el mercado principal de China, o <code class="inl">https://dashscope-intl.aliyuncs.com/compatible-mode</code> para un modo compatible con OpenAI internacional. Dentro de la solicitud se especifica qué modelo se desea utilizar a través del parámetro <code class="inl">model</code>, siendo <code class="inl">"qwen3.8-max"</code> el identificador correspondiente.</p></div>
+<div class="step"><div class="step-num"></div><p><b>La carga útil (payload).</b> La solicitud en sí misma es un objeto JSON que contiene los datos necesarios para generar la respuesta: el historial de la conversación en formato de mensajes (<code class="inl">messages</code>) con roles <code class="inl">system</code>, <code class="inl">user</code> y <code class="inl">assistant</code>; parámetros de inferencia como la temperatura (<code class="inl">temperature</code>) para controlar la creatividad, o la longitud máxima de la salida (<code class="inl">max_tokens</code>). Para tareas avanzadas puede incluir instrucciones para el llamado a herramientas (<code class="inl">tools</code>), la selección de una herramienta específica (<code class="inl">tool_choice</code>), o la solicitud de una salida estructurada en formato JSON (<code class="inl">response_format</code>). Todos estos elementos se traducen en secuencias de texto que el modelo procesa.</p></div>
+<div class="step"><div class="step-num g"></div><p><b>El modelo procesa y responde.</b> La respuesta puede ser <strong>sincrónica</strong>, donde se recibe la respuesta completa después de que el modelo ha terminado de generarla, o <strong>asíncrona a través de la transmisión</strong>. La transmisión permite recibir la respuesta en fragmentos o trozos a medida que se generan, lo que mejora significativamente la experiencia del usuario en aplicaciones interactivas al reducir la percepción de latencia. Se entrega típicamente en formato JSON, que puede contener el texto generado, una llamada a una herramienta o metadatos adicionales sobre el proceso de razonamiento.</p></div>
+</div>
+<div class="callout info"><b class="t">ℹ️ Info</b><p>La comprensión de esta arquitectura básica es el <strong>primer paso fundamental</strong> para cualquier desarrollador que desee utilizar la API de Qwen 3.8 Max de manera efectiva y profesional.</p></div>
+</div>
+</section>
+
+<!-- ============ 02 CONFIGURACIÓN ============ -->
+<section class="page" id="page-s2">
+<div class="sec-head"><span class="tag">Sección 02</span><h2>🛠️ Configuración del Entorno y Primera Llamada a la API</h2><p>Requisitos previos, obtención de la API Key y primeros ejemplos funcionales en cURL, Python y Node.js.</p></div>
+
+<div class="card">
+<h3>✅ Requisitos previos del entorno</h3>
+<ul>
+<li>Para la mayoría de las tareas de integración, se necesita tener instaladas versiones recientes de <strong>Python (preferiblemente 3.8 o superior)</strong> o <strong>Node.js (18 o superior)</strong>.</li>
+<li>Aunque no es un requisito explícito para todas las formas de invocación, la instalación de <strong>bibliotecas o SDKs oficiales de Qwen</strong> puede simplificar enormemente el proceso de desarrollo. Por ejemplo, el SDK de <strong>DashScope para Python</strong> es compatible con Python 3.8+, mientras que el de <strong>Node.js</strong> requiere Node.js 18+.</li>
+<li>Adicionalmente, se recomienda tener una herramienta de línea de comandos como <strong>cURL</strong> disponible, ya que es invaluable para pruebas rápidas y depuración de API sin necesidad de escribir código.</li>
+</ul>
+</div>
+
+<div class="card">
+<h3>🔑 Obtener una clave de API (Alibaba Cloud Model Studio)</h3>
+<p>Las claves de API son los permisos que otorgan acceso a los modelos de Qwen a través de la plataforma <strong>Alibaba Cloud Model Studio</strong>. El proceso general es el siguiente:</p>
+<div class="steps">
+<div class="step"><div class="step-num"></div><p>Crear una cuenta en <b>Alibaba Cloud</b> si aún no se dispone de una.</p></div>
+<div class="step"><div class="step-num"></div><p>Acceder al panel de <b>Model Studio</b>, que es la interfaz central para gestionar modelos y API Keys.</p></div>
+<div class="step"><div class="step-num"></div><p>Navegar a la sección de gestión de <b>API Keys</b>, comúnmente encontrada en la página de perfil o en el menú de servicios.</p></div>
+<div class="step"><div class="step-num"></div><p><b>Generar una nueva clave</b> de API. Durante este proceso, es posible que se requiera una verificación de identidad real.</p></div>
+<div class="step"><div class="step-num"></div><p><b>Guardar cuidadosamente</b> la clave generada. En Alibaba Cloud Model Studio, las claves de API pueden estar asociadas a un espacio de trabajo específico, lo que restringe su uso a ciertos modelos autorizados dentro de ese espacio.</p></div>
+</div>
+<h4>Almacenamiento seguro: variables de entorno</h4>
+<div class="callout advertencia"><b class="t">⚠️ Advertencia</b><p>Exponer una API Key directamente en el código fuente, especialmente en aplicaciones de cliente o en repositorios públicos, es una práctica <strong>extremadamente peligrosa</strong> que puede llevar a un uso no autorizado y a costes inesperados.</p></div>
+<p>La mejor práctica es utilizar <strong>variables de entorno</strong>: variables del sistema operativo que pueden ser leídas por el script en tiempo de ejecución. Por ejemplo, se puede crear una variable llamada <code class="inl">DASHSCOPE_API_KEY</code> y asignarle el valor de la clave de API. Posteriormente, el código puede leer este valor de forma segura sin exponerlo.</p>
+<p>Para proyectos de GitHub, es recomendable almacenar la clave como un <strong>secreto del repositorio</strong> en la configuración de Acciones de GitHub, en lugar de incluirla en archivos como <code class="inl">.gitignore</code>.</p>
+</div>
+
+<div class="card">
+<h3>📡 Ejemplo 1 · Primera llamada usando cURL</h3>
+<p>cURL es una herramienta de línea de comandos que permite transferir datos con sintaxis de URL. Es ideal para pruebas rápidas de API.</p>
+<div class="codebox"><div class="cb-head"><span class="cb-dot" style="background:var(--red)"></span><span class="cb-dot" style="background:var(--amber)"></span><span class="cb-dot" style="background:var(--green)"></span>&nbsp;Terminal · cURL</div>
+<pre>curl https://dashscope.aliyuncs.com/api/v1/services/aigc/text-generation \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "qwen3.8-max",
+    "messages": [ {"role": "user", "content": "Hola, Qwen. ¿Cómo estás?"} ]
+  }'</pre></div>
+<details class="acc"><summary><span class="q-ico">💡</span>Explicación línea por línea</summary><div class="acc-body">
+<ul>
+<li><code class="inl">curl</code>: invoca la utilidad cURL.</li>
+<li><code class="inl">https://dashscope.aliyuncs.com/api/v1/services/aigc/text-generation</code>: este es el punto de conexión de la API para la generación de texto. Es importante verificar siempre la documentación oficial para el endpoint correcto, ya que pueden haber cambios.</li>
+<li><code class="inl">-H "Authorization: Bearer YOUR_API_KEY"</code>: envía el encabezado de autorización. <code class="inl">YOUR_API_KEY</code> debe ser reemplazado por el valor real de la clave obtenida del panel de Model Studio. El prefijo <code class="inl">Bearer</code> es parte del estándar de autorización de portadores.</li>
+<li><code class="inl">-H "Content-Type: application/json"</code>: indica al servidor que el cuerpo de la solicitud está en formato JSON.</li>
+<li><code class="inl">-d '{...}'</code>: especifica el cuerpo de la solicitud (payload). Dentro de este JSON se define el modelo a utilizar y el mensaje del usuario.</li>
+</ul>
+</div></details>
+</div>
+
+<div class="card">
+<h3>🐍 Ejemplo 2 · Primera llamada usando Python</h3>
+<p>Python es un lenguaje popular para la integración con APIs debido a su simplicidad y a la riqueza de sus bibliotecas.</p>
+<div class="codebox"><div class="cb-head"><span class="cb-dot" style="background:var(--red)"></span><span class="cb-dot" style="background:var(--amber)"></span><span class="cb-dot" style="background:var(--green)"></span>&nbsp;Python · primera llamada</div>
+<pre><span class="kw">import</span> os
+<span class="kw">from</span> openai <span class="kw">import</span> OpenAI
+
+<span class="cm"># Paso 1: Configurar el cliente de API</span>
+<span class="cm"># Utilizamos la biblioteca 'openai' porque la API de Qwen es compatible,</span>
+<span class="cm"># lo que nos permite usar SDKs existentes con una pequeña configuración.</span>
+client = OpenAI(
+    <span class="cm"># La API Key se lee desde una variable de entorno para mayor seguridad</span>
+    api_key=os.getenv(<span class="st">"DASHSCOPE_API_KEY"</span>),
+    <span class="cm"># El punto de conexión base para la API de Qwen en Alibaba Cloud.</span>
+    <span class="cm"># Este URL es compatible con la API de OpenAI.</span>
+    base_url=<span class="st">"https://dashscope.aliyuncs.com/compatible-mode/v1"</span>,
+)
+
+<span class="cm"># Paso 2: Realizar la llamada a la API</span>
+<span class="kw">try</span>:
+    response = client.chat.completions.create(
+        model=<span class="st">"qwen3.8-max"</span>,
+        messages=[
+            {<span class="st">"role"</span>: <span class="st">"user"</span>, <span class="st">"content"</span>: <span class="st">"Hola, Qwen. ¿Qué día es hoy?"</span>}
+        ],
+        <span class="cm"># Parámetros opcionales para controlar la respuesta.</span>
+        max_tokens=512,
+        temperature=0.7,
+    )
+    <span class="cm"># Paso 3: Procesar y mostrar la respuesta</span>
+    print(<span class="st">"Respuesta del modelo:"</span>)
+    print(response.choices[0].message.content)
+<span class="kw">except</span> Exception <span class="kw">as</span> e:
+    print(<span class="st">f"Ocurrió un error al comunicarse con la API: {e}"</span>)</pre></div>
+<details class="acc"><summary><span class="q-ico">💡</span>Explicación línea por línea</summary><div class="acc-body">
+<ul>
+<li>Importamos las bibliotecas necesarias: <code class="inl">os</code> para acceder a las variables de entorno y <code class="inl">OpenAI</code> del paquete <code class="inl">openai</code>.</li>
+<li>Instanciamos el cliente <code class="inl">OpenAI</code>. Crucialmente, proporcionamos <code class="inl">api_key</code> y <code class="inl">base_url</code>. El <code class="inl">base_url</code> apunta al endpoint compatible con OpenAI de Alibaba Cloud, lo que es clave para la interoperabilidad.</li>
+<li>Envuelvemos la llamada a <code class="inl">client.chat.completions.create</code> en un bloque <code class="inl">try-except</code> para manejar posibles errores de red o de la API de manera elegante.</li>
+<li>Llamamos al método <code class="inl">create</code> con los parámetros mínimos: <code class="inl">model</code> y <code class="inl">messages</code>.</li>
+<li>También añadimos <code class="inl">max_tokens</code> y <code class="inl">temperature</code> como parámetros opcionales para influir en la salida.</li>
+<li>Si la llamada es exitosa, imprimimos el contenido de la respuesta, que se encuentra en <code class="inl">response.choices[0].message.content</code>.</li>
+</ul>
+</div></details>
+</div>
+
+<div class="card">
+<h3>🟢 Ejemplo 3 · Primera llamada usando Node.js</h3>
+<p>Node.js es otra opción popular para la creación de servicios backend que consumen APIs.</p>
+<div class="codebox"><div class="cb-head"><span class="cb-dot" style="background:var(--red)"></span><span class="cb-dot" style="background:var(--amber)"></span><span class="cb-dot" style="background:var(--green)"></span>&nbsp;Node.js · primera llamada</div>
+<pre><span class="cm">// Primero, instalar la librería 'openai' con: npm install openai</span>
+<span class="kw">const</span> { Configuration, OpenAIApi } = require(<span class="st">"openai"</span>);
+
+<span class="cm">// Paso 1: Configurar la API</span>
+<span class="kw">const</span> configuration = <span class="kw">new</span> Configuration({
+  apiKey: process.env.DASHSCOPE_API_KEY, <span class="cm">// Leer la clave de la variable de entorno</span>
+});
+<span class="kw">const</span> openai = <span class="kw">new</span> OpenAIApi(configuration);
+
+<span class="cm">// Paso 2: Realizar la llamada a la API</span>
+<span class="kw">async function</span> callQwen() {
+  <span class="kw">try</span> {
+    <span class="kw">const</span> response = <span class="kw">await</span> openai.createChatCompletion({
+      model: <span class="st">"qwen3.8-max"</span>,
+      messages: [
+        { role: <span class="st">"user"</span>, content: <span class="st">"Hola, Qwen. ¿Qué hora es?"</span> }
+      ],
+      max_tokens: 512,
+      temperature: 0.7,
+    });
+    <span class="cm">// Paso 3: Procesar y mostrar la respuesta</span>
+    console.log(<span class="st">"Respuesta del modelo:"</span>);
+    console.log(response.data.choices[0].message.content);
+  } <span class="kw">catch</span> (error) {
+    <span class="kw">if</span> (error.response) {
+      <span class="cm">// El servidor respondió con un estado de error</span>
+      console.error(<span class="st">`Error de API: ${error.response.status} - ${error.response.data}`</span>);
+    } <span class="kw">else</span> {
+      <span class="cm">// Error de red u otro</span>
+      console.error(<span class="st">`Error: ${error.message}`</span>);
+    }
+  }
+}
+
+<span class="cm">// Ejecutar la función</span>
+callQwen();</pre></div>
+<details class="acc"><summary><span class="q-ico">💡</span>Explicación línea por línea</summary><div class="acc-body">
+<ul>
+<li>Importamos los componentes necesarios de la librería <code class="inl">'openai'</code>.</li>
+<li>Configuramos la API leyendo la clave de la variable de entorno <code class="inl">process.env.DASHSCOPE_API_KEY</code>.</li>
+<li>Creamos una instancia de <code class="inl">OpenAIApi</code> con la configuración proporcionada.</li>
+<li>Definimos una función asíncrona <code class="inl">callQwen</code> para manejar la llamada de forma asíncrona usando <code class="inl">async/await</code>, que es el patrón estándar en Node.js para operaciones asíncronas.</li>
+<li>La llamada a <code class="inl">openai.createChatCompletion</code> es análoga a la de Python. Envuelve la lógica en un bloque <code class="inl">try-catch</code> para capturar errores.</li>
+<li>En caso de error, verificamos si <code class="inl">error.response</code> existe para distinguir entre errores de la API (con un código de estado HTTP) y errores de red.</li>
+<li>Finalmente, llamamos a la función <code class="inl">callQwen()</code> para iniciar la comunicación.</li>
+</ul>
+</div></details>
+<div class="callout ejemplo"><b class="t">✅ Ejemplo · Conclusión</b><p>Estos tres ejemplos proporcionan una base sólida y práctica para comenzar a trabajar con la API de Qwen 3.8 Max. Demuestran la simplicidad de la primera interacción y enfatizan las mejores prácticas de seguridad desde el principio, como el uso de variables de entorno. Una vez superado este primer obstáculo, el desarrollador está preparado para explorar las capacidades más avanzadas de la API.</p></div>
+</div>
+</section>
+
+<!-- ============ 03 SEGURIDAD ============ -->
+<section class="page" id="page-s3">
+<div class="sec-head"><span class="tag">Sección 03</span><h2>🛡️ Autenticación, Seguridad y Gestión de Claves</h2><p>Mecanismos de autenticación, planes de facturación y mejores prácticas para proteger la API en desarrollo y producción.</p></div>
+
+<div class="card">
+<h3>🔐 El mecanismo de autenticación</h3>
+<p>La autenticación y la seguridad son <strong>pilares fundamentales</strong> para el desarrollo de cualquier aplicación que utilice servicios de pago como la API de Qwen 3.8 Max. Una gestión inadecuada de las credenciales no solo puede provocar interrupciones en el servicio, sino también exposiciones de datos sensibles y, lo que es más grave, un <strong>uso fraudulento de los créditos</strong> del desarrollador, lo que puede resultar en costes financieros significativos.</p>
+<ul>
+<li>El mecanismo de autenticación principal es la <strong>clave de API</strong>, que actúa como una contraseña digital para acceder a los modelos.</li>
+<li>Estas claves se gestionan a través del <strong>panel de Model Studio de Alibaba Cloud</strong>.</li>
+<li>El proceso implica registrarse en Alibaba Cloud, navegar hasta Model Studio y generar una nueva clave en la sección correspondiente. Puede ser necesario completar procedimientos de <strong>verificación de identidad</strong>, como la verificación de teléfono móvil o la identificación real, para cumplir con las normativas de seguridad y prevención del fraude.</li>
+<li>Una vez generada, la clave debe ser guardada de forma segura, ya que <strong>solo se muestra una vez</strong>.</li>
+</ul>
+</div>
+
+<div class="card">
+<h3>💳 Planes de facturación</h3>
+<p>Un aspecto crucial a considerar es que existen diferentes planes de facturación, cada uno con sus propias características y requisitos de configuración:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Plan</th><th>Modalidad</th><th>Características</th></tr></thead>
+<tbody>
+<tr><td><b>Pago por uso</b></td><td>Consumo directo</td><td>Facturación según el uso real de tokens.</td></tr>
+<tr><td><b>Plan de Codificación</b></td><td>Suscripción mensual fija</td><td>Ofrece acceso a un conjunto específico de modelos y herramientas optimizados para tareas de programación.</td></tr>
+<tr><td><b>Plan de Tokens</b></td><td>Créditos prepagados</td><td>Opera con créditos prepagados que se consumen según el uso de tokens.</td></tr>
+</tbody></table></div>
+<div class="callout advertencia"><b class="t">⚠️ Advertencia</b><p>La elección del plan puede influir en la disponibilidad de ciertos modelos o funcionalidades, por lo que es importante revisar la documentación del plan específico que se esté utilizando. Por ejemplo, algunas funciones como el <strong>llamado a funciones</strong> pueden tener restricciones o estar disponibles solo en ciertos planes.</p></div>
+</div>
+
+<div class="card">
+<h3>🧱 Gestión segura de la clave: la regla de oro</h3>
+<p>La gestión segura de la clave de API es la responsabilidad primordial de cualquier desarrollador. La regla de oro es <strong>nunca exponer la clave de API en el código cliente o en repositorios públicos de Git</strong>. Cuando una aplicación web o móvil (cliente) necesita interactuar con Qwen, el flujo correcto y seguro es:</p>
+<div class="steps">
+<div class="step"><div class="step-num"></div><p>El <b>cliente</b> (navegador o app móvil) realiza una solicitud a un <b>servidor propio</b> del desarrollador (servidor backend).</p></div>
+<div class="step"><div class="step-num"></div><p>El <b>servidor backend</b>, que tiene acceso seguro a la clave de API (por ejemplo, almacenada en una variable de entorno en el servidor), realiza la llamada a la API de Qwen.</p></div>
+<div class="step"><div class="step-num g"></div><p>El servidor backend recibe la respuesta de Qwen y <b>la devuelve al cliente</b>. Este proxy en el servidor oculta la clave de API del usuario final y evita que sea interceptada.</p></div>
+</div>
+<ul>
+<li><strong>Desarrollo local:</strong> la clave debe almacenarse como una variable de entorno en la máquina del desarrollador. Herramientas como <code class="inl">dotenv</code> pueden ser útiles para cargar estas variables desde un archivo <code class="inl">.env</code> en el entorno de desarrollo local, pero este archivo <strong>nunca debe ser commiteado</strong> al repositorio.</li>
+<li><strong>CI/CD:</strong> en entornos de Integración Continua/Despliegue Continuo, como GitHub Actions, en lugar de codificar la clave, se debe almacenar como un <strong>secreto del repositorio</strong> en la configuración de Acciones de GitHub. Esto garantiza que la clave esté disponible durante el proceso de compilación o prueba, pero permanece cifrada y no expuesta en los registros del log.</li>
+<li><strong>Logs:</strong> los logs de la aplicación deben registrar la comunicación con la API, pero se debe evitar registrar el cuerpo completo de las solicitudes y respuestas si contienen información sensible, salvo que sea absolutamente necesario para el diagnóstico, en cuyo caso se deben tomar medidas para anonimizar o cifrar dicha información.</li>
+<li><strong>Validación de entrada:</strong> antes de pasar una consulta del usuario al modelo, es prudente validarla para mitigar ataques de <strong>inyección de prompts</strong>, donde un atacante intentaría manipular al modelo para que realice acciones no deseadas o revele información confidencial.</li>
+</ul>
+</div>
+
+<div class="grid2">
+<div class="card">
+<h3>🤖 Seguridad adicional en Qwen Code: «modo automático»</h3>
+<p>Algunas plataformas como <strong>Qwen Code</strong> han incorporado características de seguridad adicionales. La función de <strong>«modo automático»</strong> utiliza un <strong>clasificador de LLM</strong> para evaluar las llamadas a herramientas propuestas por el agente y decidir si se aprueban automáticamente o si se requiere la intervención del usuario, añadiendo una capa de control sobre las acciones potencialmente peligrosas.</p>
+</div>
+<div class="card">
+<h3>🗂️ Seguridad adicional en Qwen Code: «control de versiones»</h3>
+<p>De manera similar, la función de <strong>«control de versiones»</strong> en Qwen Code crea <strong>instantáneas del proyecto</strong> antes de que el agente realice modificaciones de código, permitiendo <strong>revertir cambios</strong> si algo sale mal.</p>
+</div>
+</div>
+
+<div class="callout error"><b class="t">⛔ Conclusión</b><p>La seguridad en la integración con la API de Qwen 3.8 Max no es un aspecto opcional, sino una <strong>obligación</strong>. Requiere una combinación de buenas prácticas técnicas (uso de proxies de servidor, variables de entorno, secretos de CI/CD) y una conciencia continua de los riesgos potenciales, como la inyección de prompts o el uso indebido de la clave. Implementar estas medidas desde el inicio del proyecto es fundamental para construir una aplicación robusta, fiable y económicamente sostenible.</p></div>
+</section>
+
+<!-- ============ 04 OPENAI & PARÁMETROS ============ -->
+<section class="page" id="page-s4">
+<div class="sec-head"><span class="tag">Sección 04</span><h2>🔌 Compatibilidad con la API de OpenAI y Parámetros Avanzados</h2><p>Interoperabilidad con OpenAI, tabla de parámetros soportados y parámetros de extensión exclusivos de Qwen.</p></div>
+
+<div class="card">
+<h3>🔁 Compatibilidad estratégica con OpenAI</h3>
+<p>Una de las características más estratégicas y valiosas de la API de Qwen 3.8 Max es su <strong>alta compatibilidad con el protocolo de la API de OpenAI</strong>. Esta compatibilidad no es meramente nominal; está diseñada para permitir a los desarrolladores <strong>migrar aplicaciones existentes</strong> o prototipos creados para OpenAI a Qwen con un esfuerzo mínimo, simplemente cambiando la URL base del punto de conexión y proporcionando la clave de API de Qwen. Esta interoperabilidad reduce drásticamente la curva de aprendizaje y acelera el ciclo de desarrollo.</p>
+<p>La API de Qwen admite principalmente el punto de conexión de <code class="inl">chat/completions</code>, que es el estándar de facto para las conversaciones con LLMs en la API de OpenAI. Esto significa que la estructura de la solicitud y la respuesta siguen un formato muy similar. Un desarrollador familiarizado con la biblioteca <code class="inl">openai-python</code> puede empezar a usar Qwen en cuestión de minutos: en los ejemplos de la sección anterior solo se modificaron dos líneas de código: la <code class="inl">api_key</code> y la <code class="inl">base_url</code>.</p>
+</div>
+
+<div class="card">
+<h3>📋 Tabla de parámetros compatibles</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Parámetro OpenAI</th><th>Tipo</th><th>Descripción</th><th>Soporte en Qwen 3.8 Max</th></tr></thead>
+<tbody>
+<tr><td><code class="inl">model</code></td><td>String</td><td>Identifica el modelo a utilizar.</td><td><span style="color:var(--green)">Sí.</span> Valores como "qwen3.8-max".</td></tr>
+<tr><td><code class="inl">messages</code></td><td>Array</td><td>Historial de la conversación, con roles system, user, assistant.</td><td><span style="color:var(--green)">Sí.</span> Estructura idéntica.</td></tr>
+<tr><td><code class="inl">temperature</code></td><td>Number</td><td>Controla la aleatoriedad de la salida (0 a 2). Valores bajos = más determinista.</td><td><span style="color:var(--green)">Sí.</span> Funciona de manera similar.</td></tr>
+<tr><td><code class="inl">top_p</code></td><td>Number</td><td>Núcleo de sampling. Alternativa a la temperatura.</td><td><span style="color:var(--green)">Sí.</span> Funcionalidad soportada.</td></tr>
+<tr><td><code class="inl">max_tokens</code></td><td>Integer</td><td>Longitud máxima del contenido de la respuesta.</td><td><span style="color:var(--green)">Sí.</span> Limita la salida.</td></tr>
+<tr><td><code class="inl">stop</code></td><td>String or Array</td><td>Secuencias de caracteres que detienen la generación del modelo.</td><td><span style="color:var(--green)">Sí.</span> Funcionalidad soportada.</td></tr>
+<tr><td><code class="inl">stream</code></td><td>Boolean</td><td>Si es verdadero, la respuesta se envía en fragmentos (Server-Sent Events).</td><td><span style="color:var(--green)">Sí.</span> Soporta streaming.</td></tr>
+<tr><td><code class="inl">presence_penalty</code></td><td>Number</td><td>Penalización para introducir nuevos temas en la conversación.</td><td><span style="color:var(--amber)">Información no disponible en las fuentes proporcionadas.</span></td></tr>
+<tr><td><code class="inl">frequency_penalty</code></td><td>Number</td><td>Penalización para repetir las mismas palabras/frases.</td><td><span style="color:var(--amber)">Información no disponible en las fuentes proporcionadas.</span></td></tr>
+</tbody></table></div>
+</div>
+
+<div class="card">
+<h3>🧩 Parámetros de extensión de Qwen</h3>
+<div class="callout advertencia"><b class="t">⚠️ Advertencia</b><p>La compatibilidad <strong>no es perfecta al 100%</strong>. Qwen 3.8 Max introduce parámetros específicos que no forman parte de la especificación original de OpenAI. Estos parámetros de extensión permiten acceder a capacidades únicas del modelo y son una de las razones por las que vale la pena usar Qwen en lugar de un modelo de OpenAI. Ignorar estos parámetros significa dejar de aprovechar el potencial máximo del modelo.</p></div>
+<h4>1 · reasoning_effort</h4>
+<p>Uno de los parámetros más importantes de extensión es <code class="inl">reasoning_effort</code>. Permite al usuario ajustar la <strong>profundidad o el nivel de razonamiento</strong> que el modelo emplea para responder a una pregunta. Ofrece varios niveles, como <code class="inl">low</code>, <code class="inl">medium</code> y <code class="inl">xhigh</code>. Esta capacidad es particularmente útil para tareas complejas que requieren una planificación o un análisis lógico profundo, como la resolución de problemas de programación o la toma de decisiones estratégicas.</p>
+<p>Al aumentar el esfuerzo de razonamiento, el modelo dedica más iteraciones a «pensar» antes de generar la respuesta final, lo que suele mejorar la calidad del resultado, aunque a costa de un <strong>mayor consumo de tokens</strong> (que se cuentan en la entrada) y una <strong>mayor latencia</strong>. Las fuentes indican que en Qwen 3.8, estos <strong>cinco niveles</strong> de esfuerzo de razonamiento tienen un efecto real y diferenciado, a diferencia de versiones anteriores donde solo parecía funcionar un único nivel.</p>
+<h4>2 · preserve_thinking</h4>
+<p>Otro parámetro clave es <code class="inl">preserve_thinking</code>. Este booleano ayuda a gestionar el contexto durante las iteraciones de pensamiento del modelo, especialmente en modos de razonamiento activados. Mantener este parámetro en <code class="inl">true</code> puede ayudar a evitar errores relacionados con la <strong>caché de la memoria de acceso rápido (KV-cache)</strong> y a mejorar la coherencia de las respuestas en conversaciones largas o complejas.</p>
+<h4>3 · response_format</h4>
+<p>Además, la API de Qwen también soporta parámetros relacionados con la memoria y el contexto. El parámetro <code class="inl">response_format</code> es crucial para la salida estructurada. Puede establecerse en <code class="inl">{"type":"json_object"}</code> para solicitar una respuesta JSON válida, o en <code class="inl">{"type":"json_schema"}</code> para imponer un esquema de formato específico, lo que proporciona un control mucho más estricto sobre la estructura de la salida. Aunque la especificación de la API de OpenAI ha incorporado soporte para <code class="inl">response_format</code> en sus últimas versiones, el uso extendido y la fiabilidad en diferentes modelos pueden variar, y Qwen lo soporta bien.</p>
+<h4>4 · Deep thinking: bloques &lt;think&gt;</h4>
+<p>La capacidad de razonamiento de Qwen 3.8 Max también se manifiesta en su forma de generar respuestas. El modelo puede producir <strong>trazas de razonamiento intercaladas</strong>: fragmentos de texto rodeados por etiquetas <code class="inl">&lt;think&gt;</code> y <code class="inl">&lt;/think&gt;</code>, donde el modelo exterioriza sus procesos de pensamiento antes de dar la respuesta final. Estos bloques de razonamiento son visibles en la respuesta si se configuran correctamente los parámetros y el template de chat. Esta capacidad, denominada <strong>«deep thinking»</strong>, permite a los desarrolladores inspeccionar el proceso mental del modelo, lo cual es de un valor incalculable para la depuración y la mejora de prompts. En Qwen 3.8, esta funcionalidad ha sido refinada para evitar problemas de versiones anteriores, como la filtración de contenido de llamadas a herramientas dentro de estos bloques de razonamiento.</p>
+<div class="callout info"><b class="t">ℹ️ Conclusión</b><p>La compatibilidad con la API de OpenAI hace que la adopción de Qwen 3.8 Max sea extraordinariamente sencilla para muchos casos de uso. Sin embargo, para alcanzar un nivel profesional, es indispensable explorar y utilizar los parámetros de extensión de Qwen. Dominar el control del esfuerzo de razonamiento, la gestión del contexto y la generación de salidas estructuradas es lo que distingue a un uso básico de la API de un uso avanzado y verdaderamente potente.</p></div>
+</div>
+</section>
+
+<!-- ============ 05 CONTEXTO ============ -->
+<section class="page" id="page-s5">
+<div class="sec-head"><span class="tag">Sección 05</span><h2>💬 Manejo de Conversaciones, Contexto y Tokens</h2><p>Estructura de mensajes, conversaciones multi-turno, ventana de contexto y estrategias de gestión de tokens.</p></div>
+
+<div class="card">
+<h3>🗣️ La base: los mensajes y sus roles</h3>
+<p>La capacidad de mantener una conversación coherente y contextualizada es esencial para casi cualquier aplicación de IA impulsada por LLMs, desde chatbots hasta asistentes personales. La base de cualquier conversación son los <strong>mensajes</strong>. La API de Qwen 3.8 Max, al ser compatible con la de OpenAI, utiliza una matriz de objetos de mensaje para representar el historial de la conversación. Cada objeto debe contener dos campos principales: <code class="inl">role</code> y <code class="inl">content</code>. El campo <code class="inl">role</code> puede tener uno de tres valores principales:</p>
+<ul>
+<li><code class="inl">system</code>: proporciona una instrucción global que define el comportamiento y la personalidad del asistente. Se establece una vez al principio de la conversación y afecta a todas las respuestas posteriores. Por ejemplo: «Eres un asistente muy amable y conciso».</li>
+<li><code class="inl">user</code>: contiene la entrada del usuario en un turno específico del diálogo.</li>
+<li><code class="inl">assistant</code>: contiene la respuesta generada por el modelo en un turno anterior.</li>
+</ul>
+<p>Para construir una <strong>conversación multi-turno</strong>, el enfoque correcto es incluir en cada solicitud a la API <strong>todo el historial de la conversación hasta el momento</strong>, alternando los mensajes de <code class="inl">user</code> y <code class="inl">assistant</code>. No se espera que el servidor mantenga ningún estado entre las llamadas individuales; cada solicitud es independiente y debe llevar consigo todo el contexto necesario.</p>
+<div class="codebox"><div class="cb-head"><span class="cb-dot" style="background:var(--red)"></span><span class="cb-dot" style="background:var(--amber)"></span><span class="cb-dot" style="background:var(--green)"></span>&nbsp;JSON · conversación multi-turno</div>
+<pre>[
+  {"role": "system", "content": "Eres un asistente experto en historia del arte."},
+  {"role": "user", "content": "¿Quién pintó La Gioconda?"},
+  {"role": "assistant", "content": "La Gioconda, también conocida como Mona Lisa, fue pintada por Leonardo da Vinci."},
+  {"role": "user", "content": "¿En qué museo se encuentra actualmente?"}
+]</pre></div>
+<div class="callout ejemplo"><b class="t">✅ Ejemplo</b><p>En esta solicitud, el modelo recibe toda la historia: la instrucción del sistema, la primera pregunta del usuario, la respuesta del asistente y la nueva pregunta. Con este contexto completo, puede inferir correctamente que la pregunta «¿En qué museo se encuentra actualmente?» se refiere a la Gioconda y generar una respuesta precisa, como <em>«Actualmente se encuentra en el Museo del Louvre en París»</em>.</p></div>
+</div>
+
+<div class="grid2">
+<div class="card">
+<h3>📏 La ventana de contexto</h3>
+<p>El concepto de contexto está intrínsecamente ligado al de tokens. La <strong>ventana de contexto</strong> es la cantidad máxima de tokens que el modelo puede procesar en una sola solicitud. Para Qwen 3.8 Max, esta ventana es excepcionalmente grande, con un límite de <strong>1 millón de tokens</strong>.</p>
+<p>Esta enorme capacidad permite procesar documentos masivos, analizar grandes bloques de código o mantener conversaciones extremadamente largas sin perder el hilo. Sin embargo, aunque el límite es alto, el uso de tokens tiene implicaciones directas en el <strong>coste y la latencia</strong>.</p>
+<p>La longitud máxima de la salida generada por el modelo está limitada a <strong>131.072 tokens</strong>, incluso en el modo de pensamiento.</p>
+</div>
+<div class="card">
+<h3>⚠️ Error común por exceso de tokens</h3>
+<p>La gestión de tokens es una habilidad crítica para la optimización. Cada carácter, espacio y signo de puntuación cuenta como un token (de manera aproximada). Cuando el número total de tokens en una solicitud (entrada) excede el límite del modelo, se produce un error común.</p>
+<div class="callout error"><b class="t">⛔ Error</b><p><code class="inl">"Request content exceeds the maximum input limit"</code> indica que la suma de los tokens de la instrucción del sistema, el historial de la conversación y la nueva pregunta del usuario supera el umbral permitido.</p></div>
+</div>
+</div>
+
+<div class="card">
+<h3>🧰 Estrategias para manejar el límite de tokens</h3>
+<div class="grid3">
+<div class="card" style="margin:0"><h3>✂️ Truncado</h3><p style="margin:0">Eliminar los turnos más antiguos de la conversación para hacer espacio para los más recientes.</p></div>
+<div class="card" style="margin:0"><h3>📝 Resumen</h3><p style="margin:0">Resumir el historial de la conversación en un resumen conciso antes de incluirlo en la solicitud.</p></div>
+<div class="card" style="margin:0"><h3>💾 Context Caching</h3><p style="margin:0">Qwen ofrece una función de caché de contexto que permite marcar partes del historial para que el modelo las recuerde sin tener que procesarlas completamente en cada solicitud, lo que puede ahorrar tokens y reducir el coste. Se puede añadir un <strong>marcador de caché</strong> a un mensaje para indicar al modelo que guarde ese segmento en su memoria a largo plazo.</p></div>
+</div>
+</div>
+
+<div class="card">
+<h3>🌍 Casos de uso habilitados por 1M de contexto</h3>
+<ul>
+<li>Se pueden enviar <strong>documentos enteros</strong> (PDFs de más de 200 páginas, que Qwen puede procesar con éxito) o grandes bases de conocimientos junto con una pregunta, permitiendo al modelo realizar un análisis profundo sobre esos datos.</li>
+<li>También es posible procesar <strong>videos muy largos (más de 100 horas)</strong> al convertirlos en una secuencia de imágenes y texto descriptivo, que luego el modelo puede analizar.</li>
+</ul>
+<div class="callout advertencia"><b class="t">⚠️ Advertencia · razonamiento y tokens</b><p>Cuando se activa el razonamiento en Qwen 3.8 Max, el modelo puede consumir una cantidad significativa de tokens para sus procesos internos de pensamiento. El límite de entrada de <strong>983.616 tokens</strong> (para el modo de razonamiento) es menor que la ventana de contexto total, lo que significa que hay menos «espacio» disponible para el contexto de la conversación cuando se usa el razonamiento intensivo. Esto requiere una gestión más cuidadosa del historial para no saturar prematuramente el límite de tokens de entrada.</p></div>
+<div class="callout info"><b class="t">ℹ️ En resumen</b><p>El manejo efectivo de conversaciones en Qwen 3.8 Max va más allá de simplemente concatenar mensajes. Requiere una comprensión profunda de la estructura de mensajes, de la naturaleza de los tokens y de las limitaciones del modelo. La combinación de una ventana de contexto masiva y capacidades de razonamiento avanzadas convierte a Qwen 3.8 Max en una herramienta formidable para cualquier tarea que requiera una interacción humana a gran escala y de alta calidad.</p></div>
+</div>
+</section>
+
+<!-- ============ 06 STREAMING & JSON ============ -->
+<section class="page" id="page-s6">
+<div class="sec-head"><span class="tag">Sección 06</span><h2>📡 Transmisión de Respuestas y Salida Estructurada en JSON</h2><p>Streaming mediante Server-Sent Events y salida estructurada con json_object y json_schema.</p></div>
+
+<div class="card">
+<h3>⚡ ¿Qué es la transmisión (streaming)?</h3>
+<p>Dos de las capacidades más transformadoras de las APIs de LLM modernas son la transmisión de respuestas y la generación de salidas estructuradas. La transmisión mejora drásticamente la experiencia del usuario al hacer que las respuestas del modelo parezcan instantáneas, mientras que la salida estructurada (especialmente en formato JSON) es indispensable para la automatización.</p>
+<p>La transmisión es un mecanismo que permite al servidor enviar la respuesta del modelo en <strong>fragmentos o «trozos» a medida que se generan</strong>, en lugar de esperar a que la respuesta completa esté lista. Esto se logra típicamente utilizando el protocolo de <strong>Server-Sent Events (SSE)</strong>, donde el servidor establece el encabezado <code class="inl">Content-Type</code> a <code class="inl">text/event-stream</code> y emite eventos de datos continuos. Para activar la transmisión con la API de Qwen, el desarrollador debe establecer el parámetro <code class="inl">stream: true</code> en la solicitud. En lugar de recibir un único objeto JSON de respuesta, el cliente recibirá una secuencia de objetos o cadenas de texto, cada uno representando un fragmento de la respuesta final.</p>
+</div>
+
+<div class="card">
+<h3>🐍 Manejo de Streaming en Python</h3>
+<p>La biblioteca <code class="inl">openai</code> para Python facilita enormemente el manejo de la transmisión a través de un iterador.</p>
+<div class="codebox"><div class="cb-head"><span class="cb-dot" style="background:var(--red)"></span><span class="cb-dot" style="background:var(--amber)"></span><span class="cb-dot" style="background:var(--green)"></span>&nbsp;Python · streaming</div>
+<pre><span class="kw">from</span> openai <span class="kw">import</span> OpenAI
+<span class="kw">import</span> os
+
+client = OpenAI(api_key=os.getenv(<span class="st">"DASHSCOPE_API_KEY"</span>),
+                base_url=<span class="st">"https://dashscope.aliyuncs.com/compatible-mode/v1"</span>)
+
+<span class="kw">try</span>:
+    <span class="cm"># Habilitar la transmisión en la solicitud</span>
+    stream = client.chat.completions.create(
+        model=<span class="st">"qwen3.8-max"</span>,
+        messages=[{<span class="st">"role"</span>: <span class="st">"user"</span>, <span class="st">"content"</span>: <span class="st">"Resume en 50 palabras el informe anual."</span>}],
+        stream=True,
+    )
+    print(<span class="st">"Respuesta del modelo (flujo):"</span>)
+    full_response = <span class="st">""</span>  <span class="cm"># Para construir la respuesta completa si es necesario</span>
+    <span class="cm"># Iterar sobre los trozos de la secuencia</span>
+    <span class="kw">for</span> chunk <span class="kw">in</span> stream:
+        <span class="cm"># El texto del chunk se encuentra en la propiedad .choices[0].delta.content</span>
+        <span class="kw">if</span> chunk.choices[0].delta.content <span class="kw">is not</span> None:
+            print(chunk.choices[0].delta.content, end=<span class="st">""</span>, flush=True)  <span class="cm"># Imprimir al instante</span>
+            full_response += chunk.choices[0].delta.content
+    print(<span class="st">"\n\n--- Fin de la respuesta ---"</span>)
+    <span class="cm"># 'full_response' ahora contiene la respuesta completa si se necesita</span>
+<span class="kw">except</span> Exception <span class="kw">as</span> e:
+    print(<span class="st">f"Error durante la transmisión: {e}"</span>)</pre></div>
+<div class="callout ejemplo"><b class="t">✅ Explicación</b><p>La clave es <code class="inl">stream=True</code>. El objeto <code class="inl">stream</code> devuelto es un iterador. En cada iteración, <code class="inl">chunk</code> es un objeto de respuesta parcial. El contenido del nuevo texto se encuentra en <code class="inl">chunk.choices[0].delta.content</code>. El <code class="inl">flush=True</code> en el <code class="inl">print</code> asegura que se muestre inmediatamente en la consola.</p></div>
+</div>
+
+<div class="card">
+<h3>🟢 Manejo de Streaming en Node.js</h3>
+<p>En Node.js, la transmisión se maneja típicamente con streams. La biblioteca <code class="inl">openai</code> también proporciona una interfaz de transmisión fácil de usar.</p>
+<div class="codebox"><div class="cb-head"><span class="cb-dot" style="background:var(--red)"></span><span class="cb-dot" style="background:var(--amber)"></span><span class="cb-dot" style="background:var(--green)"></span>&nbsp;Node.js · streaming</div>
+<pre><span class="kw">const</span> { Configuration, OpenAIApi } = require(<span class="st">"openai"</span>);
+<span class="kw">const</span> configuration = <span class="kw">new</span> Configuration({ apiKey: process.env.DASHSCOPE_API_KEY });
+<span class="kw">const</span> openai = <span class="kw">new</span> OpenAIApi(configuration);
+
+<span class="kw">async function</span> streamResponse() {
+  <span class="kw">try</span> {
+    <span class="kw">const</span> response = <span class="kw">await</span> openai.createChatCompletion({
+      model: <span class="st">"qwen3.8-max"</span>,
+      messages: [{ role: <span class="st">"user"</span>, content: <span class="st">"Escribe un poema corto"</span> }],
+      stream: true,
+    }, { responseType: <span class="st">'stream'</span> }); <span class="cm">// Solicitar la respuesta como un stream</span>
+
+    console.log(<span class="st">"Respuesta del modelo (flujo):"</span>);
+    <span class="kw">let</span> full_response = <span class="st">""</span>;
+
+    <span class="cm">// Escuchar el evento 'data' del stream de respuesta</span>
+    response.data.on(<span class="st">'data'</span>, (chunk) =&gt; {
+      <span class="kw">const</span> decodedChunk = chunk.toString(<span class="st">'utf-8'</span>);
+      <span class="cm">// El formato de SSE puede incluir varias líneas; procesar por líneas</span>
+      <span class="kw">const</span> lines = decodedChunk.split(<span class="st">/\n|\r\n/</span>);
+      <span class="kw">for</span> (<span class="kw">let</span> line <span class="kw">of</span> lines) {
+        <span class="kw">if</span> (line.startsWith(<span class="st">'data:'</span>)) {
+          <span class="kw">let</span> jsonStr = line.slice(5).trim();
+          <span class="kw">if</span> (jsonStr !== <span class="st">'[DONE]'</span>) {
+            <span class="kw">try</span> {
+              <span class="kw">const</span> parsed = JSON.parse(jsonStr);
+              <span class="kw">const</span> content = parsed.choices[0]?.delta?.content;
+              <span class="kw">if</span> (content) {
+                process.stdout.write(content); <span class="cm">// Escribir sin salto de línea</span>
+                full_response += content;
+              }
+            } <span class="kw">catch</span> (e) {
+              console.error(<span class="st">"Error al analizar JSON:"</span>, e);
+            }
+          }
+        }
+      }
+    });
+
+    <span class="cm">// Escuchar el evento 'end' para saber cuándo termina la transmisión</span>
+    response.data.on(<span class="st">'end'</span>, () =&gt; {
+      console.log(<span class="st">"\n\n--- Fin de la respuesta ---"</span>);
+    });
+
+    <span class="cm">// Escuchar el evento 'error'</span>
+    response.data.on(<span class="st">'error'</span>, (err) =&gt; {
+      console.error(<span class="st">"Error en el stream:"</span>, err);
+    });
+  } <span class="kw">catch</span> (error) {
+    console.error(<span class="st">"Error en la solicitud:"</span>, error);
+  }
+}
+
+streamResponse();</pre></div>
+<div class="callout ejemplo"><b class="t">✅ Explicación</b><p>La solicitud incluye <code class="inl">stream: true</code>. El manejo es más complejo que en Python, ya que se trabaja directamente con un stream de Node.js. Se escucha el evento <code class="inl">'data'</code>, se decodifica el chunk, se parsean las líneas de SSE (que comienzan con <code class="inl">data:</code>) y se extrae el contenido JSON para mostrarlo. El evento <code class="inl">'end'</code> indica que la transmisión ha concluido.</p></div>
+</div>
+
+<div class="card">
+<h3>🧾 Salida estructurada: response_format</h3>
+<p>La salida estructurada es vital para la interoperabilidad. En muchas aplicaciones, no basta con una respuesta textual; se necesita una estructura de datos predecible que pueda ser analizada por código. Qwen 3.8 Max soporta esto a través del parámetro <code class="inl">response_format</code> en la solicitud. Existen dos modos principales:</p>
+<div class="grid2">
+<div class="card" style="margin:0"><h3>1 · <code class="inl">{"type":"json_object"}</code></h3><p style="margin:0">Es la forma más simple. Indica al modelo que intente generar una respuesta que sea un <strong>objeto JSON válido</strong>. El modelo recibe la instrucción implícita de producir JSON y es responsable de asegurarse de que sea sintácticamente correcto. Es una excelente opción para tareas donde la estructura exacta no está estrictamente definida, pero se necesita un formato estructurado.</p></div>
+<div class="card" style="margin:0"><h3>2 · <code class="inl">{"type":"json_schema","schema":{...}}</code></h3><p style="margin:0">Es un enfoque mucho más robusto y <strong>recomendado para aplicaciones críticas</strong>. Permite al desarrollador definir un esquema JSON que describe exactamente la estructura, los tipos de datos y las propiedades que debe tener la respuesta. El modelo recibe este esquema como parte de la instrucción y está obligado a generar una salida que se ajuste estrictamente a esa estructura. Esto reduce drásticamente el riesgo de una salida malformada, lo que es crucial para la fiabilidad de los agentes de IA y los sistemas de automatización. Sin embargo, algunos usuarios han reportado problemas con este método, como bucles de repetición infinita, especialmente con modelos más pequeños, aunque no hay evidencia directa de esto en Qwen 3.8 Max.</p></div>
+</div>
+<h4>Ejemplo de Salida Estructurada con JSON Schema en Python</h4>
+<div class="codebox"><div class="cb-head"><span class="cb-dot" style="background:var(--red)"></span><span class="cb-dot" style="background:var(--amber)"></span><span class="cb-dot" style="background:var(--green)"></span>&nbsp;Python · JSON Schema</div>
+<pre><span class="cm"># Definimos un esquema que describe el formato de salida deseado</span>
+summary_schema = {
+    <span class="st">"type"</span>: <span class="st">"object"</span>,
+    <span class="st">"properties"</span>: {
+        <span class="st">"title"</span>: {<span class="st">"type"</span>: <span class="st">"string"</span>},
+        <span class="st">"keywords"</span>: {<span class="st">"type"</span>: <span class="st">"array"</span>, <span class="st">"items"</span>: {<span class="st">"type"</span>: <span class="st">"string"</span>}},
+        <span class="st">"summary"</span>: {<span class="st">"type"</span>: <span class="st">"string"</span>}
+    },
+    <span class="st">"required"</span>: [<span class="st">"title"</span>, <span class="st">"keywords"</span>, <span class="st">"summary"</span>]
+}
+
+<span class="kw">try</span>:
+    response = client.chat.completions.create(
+        model=<span class="st">"qwen3.8-max"</span>,
+        messages=[
+            {<span class="st">"role"</span>: <span class="st">"user"</span>, <span class="st">"content"</span>: <span class="st">"Resume el siguiente texto: 'La inteligencia artificial transforma la industria...'"</span>}
+        ],
+        response_format={
+            <span class="st">"type"</span>: <span class="st">"json_schema"</span>,
+            <span class="st">"schema"</span>: summary_schema
+        }
+    )
+
+    <span class="cm"># La respuesta contendrá el JSON estructurado</span>
+    structured_data = response.choices[0].message.content
+    print(<span class="st">"Datos estructurados recibidos:"</span>)
+    print(structured_data)
+
+    <span class="cm"># Ahora 'structured_data' es una cadena JSON que se puede parsear fácilmente</span>
+    <span class="kw">import</span> json
+    parsed_data = json.loads(structured_data)
+    print(<span class="st">f"Título generado: {parsed_data['title']}"</span>)
+<span class="kw">except</span> Exception <span class="kw">as</span> e:
+    print(<span class="st">f"Error al solicitar salida estructurada: {e}"</span>)</pre></div>
+<div class="callout info"><b class="t">ℹ️ Conclusión</b><p>Tanto la transmisión como la salida estructurada son herramientas indispensables en el arsenal de un desarrollador profesional. La transmisión eleva la experiencia del usuario, haciéndola sentir más natural y menos fraccionada. La salida estructurada, especialmente con JSON Schema, es la clave para construir sistemas de IA fiables y escalables. Qwen 3.8 Max proporciona soporte de primera clase para ambas, lo que lo convierte en una opción superior para la próxima generación de aplicaciones de IA.</p></div>
+</div>
+</section>
+
+<!-- ============ 07 AVANZADO ============ -->
+<section class="page" id="page-s7">
+<div class="sec-head"><span class="tag">Sección 07</span><h2>⚡ Capacidades Avanzadas: Razonamiento, Multimodalidad y Llamada a Herramientas</h2><p>Lo que separa a un uso superficial de la API de un uso profesional.</p></div>
+
+<div class="callout info"><b class="t">ℹ️ Info</b><p>Más allá de las funcionalidades conversacionales básicas, las capacidades avanzadas de un modelo como Qwen 3.8 Max son lo que realmente definen su potencial para tareas complejas y la construcción de sistemas de IA sofisticados: el <strong>razonamiento controlado</strong>, la <strong>comprensión multimodal</strong> y la <strong>llamada a herramientas</strong>. Dominar estas áreas es lo que separa a un uso superficial de un uso profesional que aprovecha al máximo la inteligencia del modelo.</p></div>
+
+<div class="card">
+<h3>🧠 Razonamiento Controlado</h3>
+<p>El razonamiento es la capacidad de un modelo para realizar pasos de pensamiento lógicos antes de llegar a una conclusión final. Qwen 3.8 Max lleva esta capacidad a un nuevo nivel al ofrecer <strong>controles explícitos sobre su profundidad y duración</strong>. Esto es crucial porque el razonamiento consume tokens (que se cuentan en la entrada) y aumenta la latencia, por lo que no siempre es deseable en tareas simples. La capacidad de ajustar este parámetro permite encontrar un equilibrio óptimo entre calidad, coste y velocidad.</p>
+<p>La principal herramienta es el parámetro <code class="inl">reasoning_effort</code>. Las fuentes indican la existencia de <strong>cinco niveles</strong>: low, medium y xhigh, entre otros. La documentación oficial sugiere que se puede ajustar el nivel de razonamiento con este parámetro, lo que permite un control fino sobre la profundidad del pensamiento del modelo.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Nivel de Effort</th><th>Descripción</th><th>Implicaciones en Coste/Latencia</th><th>Caso de Uso Ideal</th></tr></thead>
+<tbody>
+<tr><td><code class="inl">low</code></td><td>El modelo genera una respuesta más rápida y directa, con menos iteraciones de pensamiento.</td><td>Bajo coste en tokens de entrada, baja latencia.</td><td>Respuestas triviales, clasificación simple, tareas de bajo riesgo.</td></tr>
+<tr><td><code class="inl">medium</code></td><td>Un equilibrio entre velocidad y calidad. El modelo realiza un razonamiento moderado.</td><td>Coste y latencia moderados.</td><td>Diálogos generales, resúmenes estándar, preguntas complejas que no requieren una solución perfecta.</td></tr>
+<tr><td><code class="inl">xhigh</code></td><td>El modelo dedica un número máximo de iteraciones a un razonamiento profundo y detallado.</td><td>Alto coste en tokens de entrada, alta latencia.</td><td>Resolución de problemas de programación compleja, planificación estratégica, análisis de datos críticos, tareas con altos requisitos de precisión.</td></tr>
+</tbody></table></div>
+<p>Las fuentes confirman que en Qwen 3.8, estos cinco niveles de esfuerzo de razonamiento tienen un <strong>efecto real y diferenciado</strong>, a diferencia de versiones anteriores donde solo parecía funcionar un único nivel. Además, parámetros como <code class="inl">preserve_thinking=true</code> ayudan a gestionar el contexto de estas iteraciones de pensamiento, mejorando la coherencia y evitando errores de caché. El uso de estas características es fundamental para tareas que van más allá de la generación de texto y requieren una verdadera inteligencia simbólica.</p>
+</div>
+
+<div class="card">
+<h3>🖼️ Multimodalidad</h3>
+<p>Qwen 3.8 Max es un <strong>modelo multimodal</strong>, lo que significa que puede procesar y comprender entradas de diferentes tipos, no solo texto. Su capacidad multimodal le permite aceptar <strong>texto, imágenes y video como entrada y devolver texto como salida</strong>. Esta capacidad abre un mundo de posibilidades para aplicaciones que necesitan analizar y razonar sobre información visual.</p>
+<ul>
+<li>Para enviar una imagen en una solicitud, se puede incluir un objeto de contenido de tipo <code class="inl">image_url</code> dentro de un mensaje de <code class="inl">user</code>. Este objeto puede contener la imagen <strong>codificada en Base64</strong> o una <strong>URL</strong> desde la que se puede descargar la imagen.</li>
+<li>El modelo puede procesar <strong>múltiples imágenes en una sola solicitud</strong>, lo que le permite realizar comparaciones o integrar información de diversas fuentes visuales.</li>
+<li>Las capacidades de comprensión multimodal incluyen la capacidad de analizar <strong>documentos complejos como PDFs</strong> que contienen texto, gráficos y tablas, y <strong>videos largos</strong>, construyendo un resumen conceptual del contenido.</li>
+</ul>
+<div class="callout ejemplo"><b class="t">✅ Ejemplo</b><p>Se podría enviar una captura de pantalla de una aplicación web y preguntar <em>«Describe qué hace esta aplicación y sugiere mejoras»</em>. El modelo podría identificar los elementos de la interfaz, inferir su propósito y proporcionar una respuesta informada. Esta capacidad está respaldada por modelos especializados como <strong>Qwen-VL</strong>, que trabajan en conjunto con el modelo de lenguaje principal.</p></div>
+</div>
+
+<div class="card">
+<h3>🔧 Llamada a Herramientas (Function Calling)</h3>
+<p>La llamada a herramientas es una capacidad fundamental para la construcción de agentes de IA autónomos. Permite que el modelo solicite la ejecución de funciones o herramientas externas a las que no tiene acceso de otro modo. Esta es la base de cómo un agente puede buscar información en internet, consultar una base de datos, interactuar con una API de terceros o ejecutar código.</p>
+<p>Qwen 3.8 Max soporta la llamada a herramientas a través de la <strong>API de Responses</strong>, que es compatible con OpenAI, permitiendo a los modelos llamar a funciones externas. El proceso de implementación sigue un ciclo de retroalimentación claro:</p>
+<div class="steps">
+<div class="step"><div class="step-num"></div><p><b>Definición de la Herramienta.</b> Se define una función en el código del agente. Por ejemplo, una función <code class="inl">get_weather(city)</code> que llama a una API meteorológica.</p></div>
+<div class="step"><div class="step-num"></div><p><b>Creación del Schema.</b> Se crea un objeto JSON (el esquema) que describe esta función: su nombre, una descripción de lo que hace, y la estructura de sus parámetros (nombre, tipo, si son obligatorios, etc.).</p></div>
+<div class="step"><div class="step-num"></div><p><b>Envío al Modelo.</b> En la solicitud a la API de Qwen, se pasa una lista de estos esquemas de herramientas en el parámetro <code class="inl">tools</code>.</p></div>
+<div class="step"><div class="step-num"></div><p><b>Detección de la Llamada.</b> Si la pregunta del usuario requiere usar una de las herramientas, el modelo no responde directamente. En cambio, devuelve una respuesta que contiene una llamada a una herramienta, con el nombre de la función y los argumentos necesarios en formato JSON.</p></div>
+<div class="step"><div class="step-num"></div><p><b>Ejecución de la Función.</b> El código del agente detecta esta llamada a la herramienta, extrae el nombre de la función y los argumentos, y los ejecuta en el entorno local.</p></div>
+<div class="step"><div class="step-num"></div><p><b>Devolver el Resultado.</b> El resultado de la ejecución de la función (por ejemplo, los datos meteorológicos) se devuelve al modelo en una nueva solicitud, junto con el resultado anterior.</p></div>
+<div class="step"><div class="step-num g"></div><p><b>Generación de la Respuesta Final.</b> Con el resultado de la herramienta, el modelo genera la respuesta final y la devuelve al usuario de forma humanamente legible.</p></div>
+</div>
+<div class="callout info"><b class="t">ℹ️ Mejora de fiabilidad</b><p>Las fuentes sugieren que Qwen 3.8 ha mejorado significativamente la fiabilidad de la llamada a herramientas en comparación con versiones anteriores, corrigiendo problemas como las llamadas a funciones que se filtraban dentro del bloque de razonamiento <code class="inl">&lt;thinking&gt;</code> en lugar de aparecer como una llamada a herramienta formal. Este refinamiento es crucial para la estabilidad y la predicción de los agentes de IA.</p></div>
+<div class="callout ejemplo"><b class="t">✅ Síntesis</b><p>En conjunto, estas tres capacidades —razonamiento controlado, multimodalidad y llamada a herramientas— elevan a Qwen 3.8 Max de ser un simple generador de texto a un <strong>motor de inteligencia artificial versátil y potente</strong>. Permiten construir no solo chatbots, sino sistemas completos de IA que pueden analizar información compleja, razonar sobre ella y actuar en el mundo exterior para resolver problemas auténticos.</p></div>
+</div>
+</section>
+
+<!-- ============ 08 AGENTES ============ -->
+<section class="page" id="page-s8">
+<div class="sec-head"><span class="tag">Sección 08</span><h2>🤖 Construcción de Agentes de IA con Qwen 3.8 Max</h2><p>Arquitectura de agentes, bucle de decisión, memoria, herramientas, planificación y riesgos de seguridad.</p></div>
+
+<div class="card">
+<h3>🏗️ ¿Qué es un agente de IA?</h3>
+<p>La construcción de agentes de IA es una de las aplicaciones más avanzadas y potentes de los grandes modelos de lenguaje. Un agente de IA es un sistema que <strong>percibe su entorno, toma decisiones y ejecuta acciones</strong> para alcanzar objetivos específicos. Qwen 3.8 Max, con sus robustas capacidades de razonamiento, llamada a herramientas y comprensión multimodal, se perfila como un <strong>cerebro excepcionalmente capaz</strong> para tales agentes.</p>
+<p>La arquitectura básica de un agente sigue un ciclo de <strong>percepción → decisión → acción</strong>:</p>
+<div class="flow">
+<div class="flow-node hl"><b>👤 USUARIO</b><span>Solicitud</span></div>
+<div class="flow-arrow">→</div>
+<div class="flow-node pp"><b>🧠 AGENTE</b><span>(Cerebro: Qwen 3.8 Max)</span></div>
+<div class="flow-arrow">→</div>
+<div class="flow-node aa"><b>🔧 HERRAMIENTAS</b><span>(API, DB, Código)</span></div>
+<div class="flow-arrow">←</div>
+<div class="flow-node gg"><b>👁️ OBSERVACIÓN</b><span>(Análisis del resultado)</span></div>
+</div>
+<div class="flow" style="margin-top:-6px">
+<div class="flow-node hl" style="max-width:340px"><b>💾 MEMORIA</b><span>(Contexto, Estado)</span></div>
+</div>
+</div>
+
+<div class="card">
+<h3>🧩 Componentes del Agente</h3>
+<h4>1 · Bucle de Decisión (The Loop)</h4>
+<p>Es el <strong>corazón del agente</strong>. En cada iteración, el agente recibe una tarea o pregunta del usuario. Luego, utiliza Qwen 3.8 Max para decidir la siguiente acción. El modelo puede elegir entre <strong>hablar directamente al usuario</strong>, <strong>usar una herramienta existente</strong> o <strong>planificar una secuencia de pasos futuros</strong>. Este ciclo se repite hasta que la tarea se completa.</p>
+<h4>2 · Memoria</h4>
+<p>La memoria es crucial para que el agente sea coherente y pueda manejar tareas a largo plazo. Puede ser de varios tipos:</p>
+<ul>
+<li><strong>Memoria de Contexto:</strong> se refiere al historial de la conversación que se pasa en cada llamada a la API de Qwen. La enorme ventana de contexto de 1 millón de tokens de Qwen 3.8 Max permite una memoria de contexto a muy largo plazo.</li>
+<li><strong>Memoria de Trabajo:</strong> datos temporales que el agente necesita para completar una tarea compleja, como variables de estado o resultados intermedios.</li>
+<li><strong>Memoria Persistente:</strong> datos que el agente guarda entre sesiones, como preferencias del usuario o conocimientos adquiridos. Qwen Code, por ejemplo, tiene una función de <strong>auto-memoria</strong> que graba el estado del proyecto.</li>
+</ul>
+<h4>3 · Herramientas</h4>
+<p>Son las capacidades que el agente puede invocar para interactuar con el mundo exterior. Las herramientas pueden ser <strong>funciones de código, llamadas a API externas, scripts de búsqueda web, o incluso la capacidad de leer o escribir archivos</strong>. La llamada a herramientas de Qwen 3.8 Max es un componente central para habilitar estas capacidades.</p>
+<h4>4 · Planificación</h4>
+<p>Para tareas complejas, el agente no actúa de forma reactiva, sino proactiva. Utiliza las capacidades de razonamiento de Qwen 3.8 Max para desglosar una tarea grande en un plan de sub-tareas más pequeñas y manejables. Por ejemplo, para <em>«investigar el impacto de la IA en la economía»</em>, un agente podría planificar: <strong>(1)</strong> Buscar artículos académicos, <strong>(2)</strong> Extraer datos clave de cada artículo, <strong>(3)</strong> Sintetizar los hallazgos en un resumen.</p>
+</div>
+
+<div class="card">
+<h3>🧪 Arquitectura de un Agente Práctico: agente de investigación personal</h3>
+<p><strong>Entrada:</strong> una solicitud de texto del usuario, como <em>«Analiza las ventas trimestrales de la empresa X y compáralas con sus competidores»</em>.</p>
+<h4>Herramientas Disponibles</h4>
+<ul>
+<li><code class="inl">web_search(query)</code>: usa un motor de búsqueda para encontrar información en la web.</li>
+<li><code class="inl">read_document(url)</code>: descarga y extrae el texto de un documento PDF o página web.</li>
+<li><code class="inl">run_code(code)</code>: ejecuta un fragmento de código Python (por ejemplo, para analizar datos en formato CSV).</li>
+<li><code class="inl">generate_image(prompt)</code>: genera una imagen basada en un prompt de texto.</li>
+</ul>
+<h4>Bucle de Decisión (iteraciones)</h4>
+<div class="steps">
+<div class="step"><div class="step-num"></div><p><b>Iteración 1:</b> El agente recibe la tarea. Utilizando el razonamiento de Qwen, decide comenzar buscando información en la web.</p></div>
+<div class="step"><div class="step-num"></div><p><b>Iteración 2:</b> Recibe los resultados de la búsqueda. Analiza las fuentes disponibles y selecciona el informe más relevante.</p></div>
+<div class="step"><div class="step-num"></div><p><b>Iteración 3:</b> Recibe el texto del informe. Extrae los datos clave de ventas de la empresa X.</p></div>
+<div class="step"><div class="step-num"></div><p><b>Iteración 4:</b> Tiene todos los datos. Decide que necesita ejecutar código para calcular y comparar métricas.</p></div>
+<div class="step"><div class="step-num g"></div><p><b>Iteración 5:</b> Recibe el resultado del código (posiblemente un gráfico generado) y produce la respuesta final para el usuario.</p></div>
+</div>
+</div>
+
+<div class="card">
+<h3>⚠️ Riesgos y Buenas Prácticas de Seguridad</h3>
+<p>Permitir que un modelo de IA ejecute código o interactúe con herramientas externas introduce riesgos significativos que deben ser gestionados con rigor:</p>
+<ul>
+<li><strong>Prompt Injection:</strong> un ataque donde un usuario malicioso inyecta instrucciones en la entrada para manipular al agente y hacerlo realizar acciones no deseadas. Por ejemplo, engañar al agente para que elimine archivos o divulgue información confidencial. La validación de todas las entradas y la segmentación de privilegios son cruciales para mitigar esto.</li>
+<li><strong>Tool Injection:</strong> similar a la inyección de comandos, pero dirigido a las herramientas. Un atacante podría intentar pasar argumentos maliciosos a una herramienta para explotar vulnerabilidades. Por ejemplo, pasar una URL maliciosa a una herramienta de lectura de documentos.</li>
+<li><strong>Privilegios de Herramientas:</strong> nunca conceda a un agente de IA más privilegios de los estrictamente necesarios para realizar su tarea. Por ejemplo, si un agente solo necesita leer archivos, no se le debe permitir escribir o eliminar.</li>
+<li><strong>Auditoría y Control:</strong> todas las acciones del agente, especialmente las llamadas a herramientas y la ejecución de código, deben ser registradas y auditables. El agente debería operar con el principio de <strong>«menor privilegio»</strong> y requerir confirmación humana para acciones críticas (como modificar archivos importantes).</li>
+<li><strong>Timeouts y Límites:</strong> configurar tiempos de espera para las llamadas a herramientas y límites en el número de llamadas o la duración de la ejecución de código para evitar que un agente malicioso o defectuoso consuma todos los recursos del sistema.</li>
+</ul>
+<div class="callout info"><b class="t">ℹ️ Framework Qwen-Agent</b><p>Frameworks como <strong>Qwen-Agent</strong> encapsulan muchas de estas complejidades, proporcionando plantillas y analizadores para la llamada a herramientas, lo que reduce la cantidad de código que un desarrollador necesita escribir desde cero. Sin embargo, la comprensión fundamental de la arquitectura del agente y los riesgos de seguridad sigue siendo esencial para construir sistemas de IA robustos, fiables y seguros. La combinación de la potencia de razonamiento de Qwen 3.8 Max con un marco de trabajo de agente bien diseñado y medidas de seguridad rigurosas es la fórmula para construir agentes profesionales que puedan operar de manera autónoma y productiva.</p></div>
+</div>
+</section>
+
+<!-- ============ 09 COSTES & ERRORES ============ -->
+<section class="page" id="page-s9">
+<div class="sec-head"><span class="tag">Sección 09</span><h2>📊 Optimización, Costes, Límites y Manejo de Errores</h2><p>Precios, límites de la API, códigos de error y estrategias de optimización.</p></div>
+
+<div class="card">
+<h3>💰 Costes y Precios</h3>
+<p>El coste de utilizar la API de Qwen 3.8 Max se calcula principalmente por token. Según la documentación y las fuentes disponibles, las tarifas actuales (a fecha de publicación de las fuentes, que podrían ser de 2026, por lo que es crucial verificar en la fuente oficial) son las siguientes:</p>
+<div class="metrics">
+<div class="metric"><div class="v">$2.00</div><div class="l">Precio de Entrada · por millón de tokens</div></div>
+<div class="metric"><div class="v r">$6.00</div><div class="l">Precio de Salida · por millón de tokens</div></div>
+</div>
+<ul>
+<li>Es importante destacar que el <strong>razonamiento consume tokens de entrada</strong>, por lo que usar niveles altos de <code class="inl">reasoning_effort</code> puede incrementar significativamente el coste de una solicitud, incluso si la respuesta final es corta.</li>
+<li>Además, existen costes adicionales por el uso de ciertas funcionalidades, como la <strong>caché de contexto</strong> y las <strong>llamadas a herramientas</strong>.</li>
+<li>Algunas plataformas pueden ofrecer promociones o precios reducidos, como un <strong>10% de descuento para tareas de codificación y agentes</strong>.</li>
+</ul>
+<div class="callout ejemplo"><b class="t">✅ Ejemplo de estimación</b><p>Para estimar el coste de una solicitud, es necesario calcular el número total de tokens de entrada (instrucción del sistema, historial de la conversación, pregunta del usuario) y de salida (la respuesta del modelo). Por ejemplo, si una solicitud tiene 1000 tokens de entrada y 500 tokens de salida, el coste sería:<br><code class="inl">(1000 / 1e6) × 2.00 + (500 / 1e6) × 6.00 = 0.002 + 0.003 = $0.005</code></p></div>
+<p>Existen también opciones gratuitas o de prueba: se ha mencionado la disponibilidad de <strong>1 millón de tokens gratuitos</strong> a través de Alibaba Cloud Model Studio, válidos por <strong>90 días</strong>. Estas cuotas gratuitas son ideales para el desarrollo, la experimentación y las pruebas de concepto.</p>
+
+<h4>🧮 Calculadora interactiva de costes</h4>
+<div class="calc">
+<div class="calc-row">
+<div><label for="calcIn">Tokens de entrada</label><input type="number" id="calcIn" value="1000" min="0"></div>
+<div><label for="calcOutT">Tokens de salida</label><input type="number" id="calcOutT" value="500" min="0"></div>
+<button type="button" class="btn" onclick="calcCost()">CALCULAR COSTE</button>
+</div>
+<div class="calc-out" id="calcResult">Fórmula: (entrada/1e6)×$2.00 + (salida/1e6)×$6.00
+Introduce valores y pulsa CALCULAR COSTE.</div>
+</div>
+</div>
+
+<div class="card">
+<h3>🚧 Límites y Rate Limits</h3>
+<p>La API tiene límites para prevenir el abuso y garantizar la estabilidad del servicio. Los principales límites para Qwen 3.8 Max son:</p>
+<div class="chips" style="justify-content:flex-start">
+<span class="chip c">Ventana de Contexto: 1.000.000 tokens</span>
+<span class="chip g">Longitud Máxima de Salida: 131.072 tokens</span>
+<span class="chip a">Tool Calling: máx. 128 funciones por solicitud</span>
+</div>
+<p>Los límites de frecuencia de solicitudes (<strong>rate limits</strong>) son dinámicos y se aplican a nivel de <strong>API Key</strong>. Si se excede el límite de solicitudes por minuto/hora, la API devolverá un error de «rate limit exceeded» (generalmente un código de estado HTTP <strong>429</strong>).</p>
+<div class="callout error"><b class="t">⛔ Error 429 · solución</b><p>Las soluciones incluyen implementar <strong>lógica de reintento con retroceso exponencial</strong> en el código cliente y <strong>monitorizar el uso</strong> de la API.</p></div>
+</div>
+
+<div class="card">
+<h3>🩺 Manejo de Errores</h3>
+<p>Comprender los códigos de error es fundamental para el diagnóstico y la depuración. Los errores se comunican a través de códigos de estado HTTP y, a menudo, con un código de error específico en el cuerpo de la respuesta.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Error</th><th>Causa Probable</th><th>Solución</th></tr></thead>
+<tbody>
+<tr><td><b>401 Unauthorized / 403 Forbidden</b></td><td>Clave de API inválida, incorrecta o no tiene permisos para el modelo solicitado.</td><td>Verificar la clave de API. Asegurarse de que la clave corresponde al plan de pago correcto y tiene acceso al modelo qwen3.8-max. Crear una nueva clave si es necesario.</td></tr>
+<tr><td><b>400 Invalid Parameter</b> (InternalError.Algo.InvalidParameter)</td><td>Parámetro de solicitud malformado o inválido. Un ejemplo es usar un modelo que no acepta multimodalidad con una imagen en la solicitud.</td><td>Revisar la documentación de la API y validar la carga útil de la solicitud. Asegurarse de que los tipos de datos y los valores de los parámetros son los correctos.</td></tr>
+<tr><td><b>429 Too Many Requests</b></td><td>Se ha excedido el límite de frecuencia de solicitudes por API Key.</td><td>Implementar lógica de reintento con retroceso exponencial. Considerar distribuir las solicitudes a través de múltiples API Keys si es aplicable.</td></tr>
+<tr><td><b>Token limit exceeded</b></td><td>El número total de tokens (entrada + salida) excede el límite del modelo para la solicitud actual.</td><td>Reducir el tamaño del contexto (historial de la conversación) o la longitud máxima de la respuesta. Usar técnicas de resumen o truncado.</td></tr>
+<tr><td><b>Model not found / Invalid model name</b></td><td>El nombre del modelo especificado en la solicitud no es correcto o no está disponible en el plan de pago.</td><td>Verificar el nombre exacto del modelo (ej. qwen3.8-max). Confirmar que el modelo está disponible en la región y el plan de pago asociado con la API Key.</td></tr>
+<tr><td><b>Stream error</b> (ej. no user query found)</td><td>Error ocurrido durante la transmisión de la respuesta.</td><td>Verificar que la solicitud de streaming es válida y que el mensaje del usuario no está vacío. Consultar los registros del servidor para detalles adicionales.</td></tr>
+</tbody></table></div>
+</div>
+
+<div class="card">
+<h3>🚀 Optimización del Rendimiento y Coste</h3>
+<p>Para construir aplicaciones eficientes, se pueden aplicar varias estrategias de optimización:</p>
+<div class="grid2">
+<div class="card" style="margin:0"><h3>🎯 Selección Estratégica del Modelo</h3><p style="margin:0">Qwen 3.8 Max es el modelo más potente, pero también el más caro. Para tareas simples, modelos más pequeños y económicos como <code class="inl">qwen3.7-flash</code> o <code class="inl">qwen3.7-plus</code> pueden ofrecer un rendimiento suficiente a un coste drásticamente menor.</p></div>
+<div class="card" style="margin:0"><h3>🧠 Control del Razonamiento</h3><p style="margin:0">Solo activar el razonamiento (<code class="inl">reasoning_effort</code>) para las tareas que realmente lo necesiten. Para preguntas directas, un esfuerzo de razonamiento bajo o ninguno puede ser suficiente y más barato.</p></div>
+<div class="card" style="margin:0"><h3>📡 Streaming para Reducir Latencia Percibida</h3><p style="margin:0">Aunque no reduce el coste total, el streaming mejora drásticamente la experiencia del usuario al proporcionar una respuesta interactiva y fluida, lo que puede ser más valioso que una respuesta más rápida pero bloqueante.</p></div>
+<div class="card" style="margin:0"><h3>💾 Cacheo Inteligente</h3><p style="margin:0">Utilizar la caché de contexto para evitar volver a procesar el mismo historial de la conversación en cada solicitud, lo que ahorra tokens de entrada.</p></div>
+<div class="card" style="margin:0"><h3>🧾 Validación de Salida Estructurada</h3><p style="margin:0">Para tareas que requieren una salida JSON, usar <code class="inl">response_format: {"type":"json_schema"}</code> para obtener una salida más fiable y predecible, lo que reduce la necesidad de procesamiento posterior y correcciones de errores.</p></div>
+<div class="card" style="margin:0"><h3>✍️ Prompt Engineering Eficiente</h3><p style="margin:0">Diseñar prompts claros y concisos para obtener la respuesta deseada en la primera solicitud, minimizando la necesidad de seguimiento o correcciones en la conversación.</p></div>
+</div>
+<div class="callout info"><b class="t">ℹ️ En definitiva</b><p>Una implementación profesional de Qwen 3.8 Max requiere un enfoque holístico que equilibre la potencia del modelo con la realidad económica y técnica de la aplicación. La monitorización constante del uso de tokens, el monitoreo de errores y la aplicación proactiva de técnicas de optimización son actividades continuas que garantizan que la aplicación sea no solo inteligente, sino también rentable, rápida y fiable.</p></div>
+</div>
+</section>
+
+<!-- ============ 10 PRÁCTICA ============ -->
+<section class="page" id="page-s10">
+<div class="sec-head"><span class="tag">Sección 10</span><h2>🧪 Integración Práctica: Ejemplos de Proyectos y Comparativa con Qwen Code CLI</h2><p>La teoría es fundamental, pero su verdadero valor reside en su aplicación práctica. Esta sección consolida los conocimientos adquiridos mediante ejemplos de proyectos concretos y referencias a la herramienta de línea de comandos Qwen Code.</p></div>
+
+<div class="card">
+<h3>🍳 Recetario · 1. Chatbot Conversacional Avanzado</h3>
+<p>Este ejemplo utiliza el streaming para crear una interfaz de chat en la terminal que simula la escritura humana.</p>
+<ul>
+<li><strong>Tecnologías:</strong> Python, <code class="inl">openai</code> library.</li>
+<li><strong>Objetivo:</strong> Crear un bot de conversación que responde en tiempo real.</li>
+</ul>
+<div class="codebox"><div class="cb-head"><span class="cb-dot" style="background:var(--red)"></span><span class="cb-dot" style="background:var(--amber)"></span><span class="cb-dot" style="background:var(--green)"></span>&nbsp;Python · chatbot con streaming</div>
+<pre><span class="cm"># ...(configuración del cliente OpenAI)...</span>
+
+<span class="kw">def</span> advanced_chat():
+    messages = [{<span class="st">"role"</span>: <span class="st">"system"</span>, <span class="st">"content"</span>: <span class="st">"Eres un asistente conversacional útil."</span>}]
+    print(<span class="st">"QwenBot: Hola, soy QwenBot. ¿En qué puedo ayudarte?"</span>)
+
+    <span class="kw">while</span> True:
+        user_input = input(<span class="st">"\nTú: "</span>)
+        <span class="kw">if</span> user_input.lower() <span class="kw">in</span> [<span class="st">'salir'</span>, <span class="st">'exit'</span>, <span class="st">'quit'</span>]:
+            <span class="kw">break</span>
+        messages.append({<span class="st">"role"</span>: <span class="st">"user"</span>, <span class="st">"content"</span>: user_input})
+        <span class="kw">try</span>:
+            stream = client.chat.completions.create(
+                model=<span class="st">"qwen3.8-max"</span>,
+                messages=messages,
+                stream=True,
+                temperature=0.7
+            )
+            print(<span class="st">"\nQwenBot:"</span>, end=<span class="st">""</span>)
+            response_text = <span class="st">""</span>
+            <span class="kw">for</span> chunk <span class="kw">in</span> stream:
+                content = chunk.choices[0].delta.content
+                <span class="kw">if</span> content <span class="kw">is not</span> None:
+                    print(content, end=<span class="st">""</span>, flush=True)
+                    response_text += content
+            print()
+            messages.append({<span class="st">"role"</span>: <span class="st">"assistant"</span>, <span class="st">"content"</span>: response_text})
+        <span class="kw">except</span> Exception <span class="kw">as</span> e:
+            print(<span class="st">f"\n[ERROR] No se pudo conectar con el modelo. {e}"</span>)
+            <span class="kw">break</span>
+
+<span class="cm"># advanced_chat()</span></pre></div>
+</div>
+
+<div class="card">
+<h3>📄 Recetario · 2. Agente de Análisis de Documentos</h3>
+<p>Este ejemplo demuestra cómo un agente puede procesar un documento PDF, extraer su contenido y responder preguntas sobre él.</p>
+<ul>
+<li><strong>Tecnologías:</strong> Python, bibliotecas para manejo de PDF (ej. <code class="inl">PyPDF2</code>), <code class="inl">openai</code> library.</li>
+<li><strong>Objetivo:</strong> Construir un agente que «lea» un PDF y responda preguntas.</li>
+</ul>
+<div class="codebox"><div class="cb-head"><span class="cb-dot" style="background:var(--red)"></span><span class="cb-dot" style="background:var(--amber)"></span><span class="cb-dot" style="background:var(--green)"></span>&nbsp;Python · agente de documentos</div>
+<pre><span class="cm"># ...(importaciones y configuración del cliente)...</span>
+<span class="kw">import</span> PyPDF2
+
+<span class="kw">def</span> extract_text_from_pdf(pdf_path):
+    text = <span class="st">""</span>
+    <span class="kw">with</span> open(pdf_path, <span class="st">'rb'</span>) <span class="kw">as</span> file:
+        reader = PyPDF2.PdfReader(file)
+        <span class="kw">for</span> page <span class="kw">in</span> reader.pages:
+            text += page.extract_text()
+    <span class="kw">return</span> text[:800000]  <span class="cm"># Truncar para no exceder límites</span>
+
+<span class="kw">def</span> document_agent(pdf_path, question):
+    print(<span class="st">"📄 Extrayendo texto del PDF..."</span>)
+    pdf_text = extract_text_from_pdf(pdf_path)
+    system_prompt = <span class="st">f"""
+Eres un experto en análisis de documentos. Has recibido el siguiente texto:
+---
+{pdf_text}
+---
+Responde a la siguiente pregunta basándote estrictamente en el texto anterior.
+"""</span>
+    <span class="kw">try</span>:
+        response = client.chat.completions.create(
+            model=<span class="st">"qwen3.8-max"</span>,
+            messages=[
+                {<span class="st">"role"</span>: <span class="st">"system"</span>, <span class="st">"content"</span>: system_prompt},
+                {<span class="st">"role"</span>: <span class="st">"user"</span>, <span class="st">"content"</span>: question}
+            ],
+            max_tokens=512
+        )
+        print(<span class="st">"\n✅ Respuesta:"</span>)
+        print(response.choices[0].message.content)
+    <span class="kw">except</span> Exception <span class="kw">as</span> e:
+        print(<span class="st">f"❌ Error en el agente: {e}"</span>)
+
+<span class="cm"># Uso: document_agent("ruta/a/tu/documento.pdf", "¿Cuál es el objetivo principal del documento?")</span></pre></div>
+</div>
+
+<div class="card">
+<h3>🔍 Recetario · 3. Agente con Llamada a Herramientas (Web Search)</h3>
+<p>Este ejemplo crea un agente que puede buscar en la web para obtener información en tiempo real.</p>
+<ul>
+<li><strong>Tecnologías:</strong> Python, biblioteca <code class="inl">requests</code> para la búsqueda web.</li>
+<li><strong>Objetivo:</strong> Permitir que el agente use una herramienta de búsqueda para responder preguntas actuales.</li>
+</ul>
+<div class="codebox"><div class="cb-head"><span class="cb-dot" style="background:var(--red)"></span><span class="cb-dot" style="background:var(--amber)"></span><span class="cb-dot" style="background:var(--green)"></span>&nbsp;Python · herramienta de búsqueda web</div>
+<pre><span class="cm"># ...(configuración del cliente)...</span>
+<span class="kw">import</span> json
+<span class="kw">import</span> requests
+
+<span class="kw">def</span> google_search(query, api_key, cse_id, num_results=3):
+    <span class="st">"""Función para realizar una búsqueda en Google."""</span>
+    url = <span class="st">"https://www.googleapis.com/customsearch/v1"</span>
+    params = {<span class="st">'key'</span>: api_key, <span class="st">'cx'</span>: cse_id, <span class="st">'q'</span>: query, <span class="st">'num'</span>: num_results}
+    <span class="kw">try</span>:
+        response = requests.get(url, params=params)
+        <span class="kw">if</span> response.status_code == 200:
+            items = response.json().get(<span class="st">'items'</span>, [])
+            <span class="kw">return</span> [<span class="st">f"{item['title']}: {item['snippet']}"</span> <span class="kw">for</span> item <span class="kw">in</span> items]
+        <span class="kw">else</span>:
+            <span class="kw">return</span> [<span class="st">f"Error en la búsqueda: {response.status_code}"</span>]
+    <span class="kw">except</span> Exception <span class="kw">as</span> e:
+        <span class="kw">return</span> [<span class="st">f"Excepción durante la búsqueda: {e}"</span>]</pre></div>
+<div class="callout info"><b class="t">ℹ️ Nota</b><p>Esta función se registra posteriormente como herramienta en el parámetro <code class="inl">tools</code> de la solicitud, siguiendo el ciclo de llamada a herramientas descrito en la Sección 07. El documento fuente interrumpe el fragmento de código en este punto del recetario.</p></div>
+</div>
+
+<div class="card">
+<h3>⌨️ Comparativa con Qwen Code CLI</h3>
+<p>Esta sección del documento plantea una comparación directa entre el uso de la <strong>API de Qwen 3.8 Max</strong> y la herramienta de línea de comandos <strong>Qwen Code</strong>. Según el documento, Qwen Code es un <strong>agente de IA de código abierto</strong> orientado a la terminal que encapsula funcionalidades tratadas a lo largo del tutorial:</p>
+<ul>
+<li><strong>Modo automático:</strong> un clasificador de LLM evalúa las llamadas a herramientas propuestas por el agente y decide si se aprueban automáticamente o requieren intervención del usuario (Sección 03).</li>
+<li><strong>Control de versiones:</strong> instantáneas del proyecto antes de las modificaciones de código, con posibilidad de revertir cambios (Sección 03).</li>
+<li><strong>Auto-memoria:</strong> graba el estado del proyecto entre sesiones (Sección 08).</li>
+<li>Los ejemplos del recetario están diseñados para servir como <strong>plantillas y puntos de partida</strong> para la creación de aplicaciones reales.</li>
+</ul>
+</div>
+
+<div class="card">
+<h3>🎓 Autoevaluación rápida</h3>
+<details class="acc"><summary><span class="q-ico">?</span>1 · ¿Cuántos parámetros tiene Qwen 3.8 Max y cuántos activa por token?</summary><div class="acc-body"><p>2.4 billones de parámetros en total (MoE), con aproximadamente 95 mil millones activos por token procesado.</p></div></details>
+<details class="acc"><summary><span class="q-ico">?</span>2 · ¿Cuál es la ventana de contexto y la longitud máxima de salida?</summary><div class="acc-body"><p>Ventana de contexto: 1.000.000 tokens. Longitud máxima de salida: 131.072 tokens (incluso en modo de pensamiento).</p></div></details>
+<details class="acc"><summary><span class="q-ico">?</span>3 · ¿Qué parámetro controla la profundidad del razonamiento?</summary><div class="acc-body"><p><code class="inl">reasoning_effort</code>, con niveles como low, medium y xhigh (cinco niveles con efecto real y diferenciado en Qwen 3.8).</p></div></details>
+<details class="acc"><summary><span class="q-ico g">?</span>4 · ¿Cuánto cuesta una solicitud de 1000 tokens de entrada y 500 de salida?</summary><div class="acc-body"><p>(1000/1e6)×$2.00 + (500/1e6)×$6.00 = 0.002 + 0.003 = <strong>$0.005</strong>.</p></div></details>
+<details class="acc"><summary><span class="q-ico g">?</span>5 · ¿Qué código HTTP indica que se excedió el rate limit?</summary><div class="acc-body"><p>El código <strong>429 Too Many Requests</strong>. Solución: reintento con retroceso exponencial y monitorización del uso.</p></div></details>
+<details class="acc"><summary><span class="q-ico p">?</span>6 · ¿Qué dos modos ofrece response_format para salida estructurada?</summary><div class="acc-body"><p><code class="inl">{"type":"json_object"}</code> (JSON válido, estructura flexible) y <code class="inl">{"type":"json_schema","schema":{...}}</code> (esquema estricto recomendado para aplicaciones críticas).</p></div></details>
+</div>
+</section>
+
+<!-- ============ REFERENCIAS ============ -->
+<section class="page" id="page-refs">
+<div class="sec-head"><span class="tag">Referencias</span><h2>📚 Fuentes y Referencias del Documento</h2><p>Enlaces conservados del documento original, organizados por categoría. Utiliza el buscador para filtrar.</p></div>
+<input type="search" class="ref-search" id="refSearch" placeholder="🔍 Buscar referencia por título o URL..." aria-label="Buscar referencia">
+<ul class="ref-list" id="refList">
+<li class="cat">Qwen · Fuentes oficiales</li>
+<li><a class="ref-item" href="https://qwen.ai/blog?id=qwen3.8" target="_blank" rel="noopener"><span class="ref-title">Qwen — Qwen3.8-Max: A New Bar for Coding and Cowork</span><span class="ref-url">https://qwen.ai/blog?id=qwen3.8</span></a></li>
+<li><a class="ref-item" href="https://qwen.ai/research" target="_blank" rel="noopener"><span class="ref-title">Qwen3.8-Max: A New Bar for Coding and Cowork (Research)</span><span class="ref-url">https://qwen.ai/research</span></a></li>
+<li><a class="ref-item" href="https://qwen.ai/apiplatform" target="_blank" rel="noopener"><span class="ref-title">Qwen API Platform</span><span class="ref-url">https://qwen.ai/apiplatform</span></a></li>
+<li><a class="ref-item" href="https://qwen.ai/" target="_blank" rel="noopener"><span class="ref-title">Qwen (sitio oficial)</span><span class="ref-url">https://qwen.ai/</span></a></li>
+<li><a class="ref-item" href="https://qwen.readthedocs.io/" target="_blank" rel="noopener"><span class="ref-title">Qwen — Read the Docs</span><span class="ref-url">https://qwen.readthedocs.io/</span></a></li>
+<li><a class="ref-item" href="https://qwen.readthedocs.io/en/latest/framework/function_call.html" target="_blank" rel="noopener"><span class="ref-title">Function Calling — Qwen</span><span class="ref-url">https://qwen.readthedocs.io/en/latest/framework/function_call.html</span></a></li>
+<li><a class="ref-item" href="https://qwenlm.github.io/blog/qwen3/" target="_blank" rel="noopener"><span class="ref-title">Qwen3: Think Deeper, Act Faster</span><span class="ref-url">https://qwenlm.github.io/blog/qwen3/</span></a></li>
+<li><a class="ref-item" href="https://qwen.ai/blog?id=qwen3-max" target="_blank" rel="noopener"><span class="ref-title">Qwen3-Max: Just Scale it</span><span class="ref-url">https://qwen.ai/blog?id=qwen3-max</span></a></li>
+<li><a class="ref-item" href="https://qwen.ai/blog?id=qwen3.5" target="_blank" rel="noopener"><span class="ref-title">Qwen3.5: Towards Native Multimodal Agents</span><span class="ref-url">https://qwen.ai/blog?id=qwen3.5</span></a></li>
+<li><a class="ref-item" href="https://qwen.ai/blog?id=qwen3.7" target="_blank" rel="noopener"><span class="ref-title">Qwen3.7: The Agent Frontier</span><span class="ref-url">https://qwen.ai/blog?id=qwen3.7</span></a></li>
+<li><a class="ref-item" href="https://qwenlm.github.io/blog/qwen3-embedding/" target="_blank" rel="noopener"><span class="ref-title">Qwen3 Embedding: Advancing Text Embedding</span><span class="ref-url">https://qwenlm.github.io/blog/qwen3-embedding/</span></a></li>
+<li><a class="ref-item" href="https://qwen.ai/blog?id=qwen3.6-max-preview" target="_blank" rel="noopener"><span class="ref-title">Qwen3.6-Max-Preview: Smarter, Sharper, Still Evolving</span><span class="ref-url">https://qwen.ai/blog?id=qwen3.6-max-preview</span></a></li>
+<li><a class="ref-item" href="https://qwen.ai/blog?id=qwen3.6-35b-a3b" target="_blank" rel="noopener"><span class="ref-title">Qwen3.6-35B-A3B: Agentic Coding Power, Now Open to All</span><span class="ref-url">https://qwen.ai/blog?id=qwen3.6-35b-a3b</span></a></li>
+<li><a class="ref-item" href="https://qwen.ai/blog?id=qwen3.6-27b" target="_blank" rel="noopener"><span class="ref-title">Qwen3.6-27B: Flagship-Level Coding in a 27B Dense Model</span><span class="ref-url">https://qwen.ai/blog?id=qwen3.6-27b</span></a></li>
+<li><a class="ref-item" href="https://qwen.ai/blog?id=qwen3-coder" target="_blank" rel="noopener"><span class="ref-title">Qwen3-Coder: Agentic Coding in the World</span><span class="ref-url">https://qwen.ai/blog?id=qwen3-coder</span></a></li>
+<li><a class="ref-item" href="https://qwen.ai/blog?id=qwen3tts-0115" target="_blank" rel="noopener"><span class="ref-title">Qwen3-TTS Family is Now Open Sourced: Voice Design</span><span class="ref-url">https://qwen.ai/blog?id=qwen3tts-0115</span></a></li>
+<li><a class="ref-item" href="https://qwen.ai/privacypolicy" target="_blank" rel="noopener"><span class="ref-title">Privacy Policy — Qwen</span><span class="ref-url">https://qwen.ai/privacypolicy</span></a></li>
+<li class="cat">Alibaba Cloud · Model Studio</li>
+<li><a class="ref-item" href="https://www.alibabacloud.com/blog/qwen3-8-max-a-new-bar-for-coding-and-cowork_603421" target="_blank" rel="noopener"><span class="ref-title">Qwen3.8-Max: A New Bar for Coding and Cowork — Alibaba Cloud</span><span class="ref-url">https://www.alibabacloud.com/blog/qwen3-8-max-a-new-bar-for-coding-and-cowork_603421</span></a></li>
+<li><a class="ref-item" href="https://www.alibabacloud.com/help/en/model-studio/qwen-api-reference/" target="_blank" rel="noopener"><span class="ref-title">Text Generation API Reference</span><span class="ref-url">https://www.alibabacloud.com/help/en/model-studio/qwen-api-reference/</span></a></li>
+<li><a class="ref-item" href="https://www.alibabacloud.com/help/en/model-studio/first-api-call-to-qwen" target="_blank" rel="noopener"><span class="ref-title">Make your first API call to Qwen</span><span class="ref-url">https://www.alibabacloud.com/help/en/model-studio/first-api-call-to-qwen</span></a></li>
+<li><a class="ref-item" href="https://www.alibabacloud.com/help/en/model-studio/qwen-function-calling" target="_blank" rel="noopener"><span class="ref-title">Alibaba Cloud Model Studio: Function Calling</span><span class="ref-url">https://www.alibabacloud.com/help/en/model-studio/qwen-function-calling</span></a></li>
+<li><a class="ref-item" href="https://www.alibabacloud.com/help/en/model-studio/error-code" target="_blank" rel="noopener"><span class="ref-title">Alibaba Cloud Model Studio: Error codes</span><span class="ref-url">https://www.alibabacloud.com/help/en/model-studio/error-code</span></a></li>
+<li><a class="ref-item" href="https://help.aliyun.com/en/model-studio/qwen-structured-output" target="_blank" rel="noopener"><span class="ref-title">Structured output — 阿里云帮助文档</span><span class="ref-url">https://help.aliyun.com/en/model-studio/qwen-structured-output</span></a></li>
+<li><a class="ref-item" href="https://help.aliyun.com/en/model-studio/qwen3-8-max" target="_blank" rel="noopener"><span class="ref-title">qwen3.8-max — 阿里云帮助文档</span><span class="ref-url">https://help.aliyun.com/en/model-studio/qwen3-8-max</span></a></li>
+<li><a class="ref-item" href="https://www.alibabacloud.com/help/en/model-studio/qwen-api-via-dashscope" target="_blank" rel="noopener"><span class="ref-title">Alibaba Cloud Model Studio: DashScope API Reference</span><span class="ref-url">https://www.alibabacloud.com/help/en/model-studio/qwen-api-via-dashscope</span></a></li>
+<li><a class="ref-item" href="https://www.alibabacloud.com/help/en/model-studio/model-pricing" target="_blank" rel="noopener"><span class="ref-title">Alibaba Cloud Model Studio: Model inference pricing</span><span class="ref-url">https://www.alibabacloud.com/help/en/model-studio/model-pricing</span></a></li>
+<li><a class="ref-item" href="https://help.aliyun.com/en/model-studio/token-plan-overview" target="_blank" rel="noopener"><span class="ref-title">Token Plan overview</span><span class="ref-url">https://help.aliyun.com/en/model-studio/token-plan-overview</span></a></li>
+<li><a class="ref-item" href="https://help.aliyun.com/zh/model-studio/coding-plan" target="_blank" rel="noopener"><span class="ref-title">Coding Plan 概述 — 阿里云文档</span><span class="ref-url">https://help.aliyun.com/zh/model-studio/coding-plan</span></a></li>
+<li><a class="ref-item" href="https://help.aliyun.com/zh/model-studio/context-cache" target="_blank" rel="noopener"><span class="ref-title">上下文缓存（Context Cache）— 阿里云文档</span><span class="ref-url">https://help.aliyun.com/zh/model-studio/context-cache</span></a></li>
+<li><a class="ref-item" href="https://help.aliyun.com/zh/model-studio/deep-thinking" target="_blank" rel="noopener"><span class="ref-title">深度思考模型的用法 — 百炼 (Model Studio)</span><span class="ref-url">https://help.aliyun.com/zh/model-studio/deep-thinking</span></a></li>
+<li><a class="ref-item" href="https://help.aliyun.com/zh/model-studio/rate-limit" target="_blank" rel="noopener"><span class="ref-title">限流 — 百炼 (Model Studio)</span><span class="ref-url">https://help.aliyun.com/zh/model-studio/rate-limit</span></a></li>
+<li><a class="ref-item" href="https://www.alibabacloud.com/help/en/model-studio/models" target="_blank" rel="noopener"><span class="ref-title">Alibaba Cloud Model Studio: Recommended models</span><span class="ref-url">https://www.alibabacloud.com/help/en/model-studio/models</span></a></li>
+<li><a class="ref-item" href="https://help.aliyun.com/en/model-studio/what-is-model-studio" target="_blank" rel="noopener"><span class="ref-title">What is Alibaba Cloud Model Studio?</span><span class="ref-url">https://help.aliyun.com/en/model-studio/what-is-model-studio</span></a></li>
+<li><a class="ref-item" href="https://modelstudio.console.alibabacloud.com/" target="_blank" rel="noopener"><span class="ref-title">Alibaba Cloud Model Studio console</span><span class="ref-url">https://modelstudio.console.alibabacloud.com/</span></a></li>
+<li><a class="ref-item" href="https://www.alibabacloud.com/en/campaign/qwen-ai-landing-pageb?_p_lc=1" target="_blank" rel="noopener"><span class="ref-title">Build Advanced AI Agents with Qwen &amp; Model Studio APIs</span><span class="ref-url">https://www.alibabacloud.com/en/campaign/qwen-ai-landing-pageb</span></a></li>
+<li><a class="ref-item" href="https://help.aliyun.com/en/model-studio/web-search-agent-guide" target="_blank" rel="noopener"><span class="ref-title">Qwen Web Search Agent overview — 阿里云文档</span><span class="ref-url">https://help.aliyun.com/en/model-studio/web-search-agent-guide</span></a></li>
+<li><a class="ref-item" href="https://help.aliyun.com/en/model-studio/text-generation" target="_blank" rel="noopener"><span class="ref-title">Alibaba Cloud Model Studio — Text generation</span><span class="ref-url">https://help.aliyun.com/en/model-studio/text-generation</span></a></li>
+<li><a class="ref-item" href="https://help.aliyun.com/zh/model-studio/error-code" target="_blank" rel="noopener"><span class="ref-title">错误码 — 百炼 (Model Studio)</span><span class="ref-url">https://help.aliyun.com/zh/model-studio/error-code</span></a></li>
+<li><a class="ref-item" href="https://help.aliyun.com/zh/model-studio/token-plan-personal-overview" target="_blank" rel="noopener"><span class="ref-title">Token Plan（个人版）— 百炼</span><span class="ref-url">https://help.aliyun.com/zh/model-studio/token-plan-personal-overview</span></a></li>
+<li><a class="ref-item" href="https://www.alibabacloud.com/blog/603421" target="_blank" rel="noopener"><span class="ref-title">Qwen3.8-Max: A New Bar for Coding and Cowork (blog 603421)</span><span class="ref-url">https://www.alibabacloud.com/blog/603421</span></a></li>
+<li class="cat">GitHub · Repositorios y ejemplos</li>
+<li><a class="ref-item" href="https://github.com/QwenLM/Qwen-Agent" target="_blank" rel="noopener"><span class="ref-title">QwenLM/Qwen-Agent: Agent framework and applications</span><span class="ref-url">https://github.com/QwenLM/Qwen-Agent</span></a></li>
+<li><a class="ref-item" href="https://github.com/QwenLM/qwen" target="_blank" rel="noopener"><span class="ref-title">QwenLM/Qwen: The official repo of Qwen (通义千问)</span><span class="ref-url">https://github.com/QwenLM/qwen</span></a></li>
+<li><a class="ref-item" href="https://github.com/QwenLM/Qwen3/blob/main/docs/source/framework/function_call.md" target="_blank" rel="noopener"><span class="ref-title">Qwen3/docs/source/framework/function_call.md</span><span class="ref-url">https://github.com/QwenLM/Qwen3/blob/main/docs/source/framework/function_call.md</span></a></li>
+<li><a class="ref-item" href="https://github.com/QwenLM/Qwen-Agent/blob/main/examples/function_calling.py" target="_blank" rel="noopener"><span class="ref-title">Qwen-Agent/examples/function_calling.py</span><span class="ref-url">https://github.com/QwenLM/Qwen-Agent/blob/main/examples/function_calling.py</span></a></li>
+<li><a class="ref-item" href="https://github.com/QwenLM/Qwen-Agent/blob/main/examples/assistant_qwen3_coder.py" target="_blank" rel="noopener"><span class="ref-title">Qwen-Agent/examples/assistant_qwen3_coder.py</span><span class="ref-url">https://github.com/QwenLM/Qwen-Agent/blob/main/examples/assistant_qwen3_coder.py</span></a></li>
+<li><a class="ref-item" href="https://huggingface.co/Qwen/Qwen3-8B" target="_blank" rel="noopener"><span class="ref-title">Qwen/Qwen3-8B — Hugging Face</span><span class="ref-url">https://huggingface.co/Qwen/Qwen3-8B</span></a></li>
+<li><a class="ref-item" href="https://huggingface.co/Qwen/Qwen3.8-27B" target="_blank" rel="noopener"><span class="ref-title">Qwen/Qwen3.8-27B — Hugging Face</span><span class="ref-url">https://huggingface.co/Qwen/Qwen3.8-27B</span></a></li>
+<li><a class="ref-item" href="https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B/discussions/13" target="_blank" rel="noopener"><span class="ref-title">Qwen/Qwen3.8-2.4T-A95B · discussion</span><span class="ref-url">https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B/discussions/13</span></a></li>
+<li><a class="ref-item" href="https://github.com/QwenLM/qwen-code" target="_blank" rel="noopener"><span class="ref-title">QwenLM/qwen-code: An open-source AI coding agent</span><span class="ref-url">https://github.com/QwenLM/qwen-code</span></a></li>
+<li><a class="ref-item" href="https://github.com/QwenLM/Qwen3.8" target="_blank" rel="noopener"><span class="ref-title">QwenLM/Qwen3.8</span><span class="ref-url">https://github.com/QwenLM/Qwen3.8</span></a></li>
+<li><a class="ref-item" href="https://github.com/qwenlm/qwen3-vl" target="_blank" rel="noopener"><span class="ref-title">QwenLM/Qwen3-VL (multimodal)</span><span class="ref-url">https://github.com/qwenlm/qwen3-vl</span></a></li>
+<li><a class="ref-item" href="https://github.com/QwenLM/Qwen3-Omni" target="_blank" rel="noopener"><span class="ref-title">GitHub — QwenLM/Qwen3-Omni</span><span class="ref-url">https://github.com/QwenLM/Qwen3-Omni</span></a></li>
+<li><a class="ref-item" href="https://github.com/QwenLM/Qwen3-Embedding" target="_blank" rel="noopener"><span class="ref-title">GitHub — QwenLM/Qwen3-Embedding</span><span class="ref-url">https://github.com/QwenLM/Qwen3-Embedding</span></a></li>
+<li><a class="ref-item" href="https://github.com/encryptarun/qwen-api" target="_blank" rel="noopener"><span class="ref-title">encryptarun/qwen-api: Qwen Web API proxy with OpenAI compatibility</span><span class="ref-url">https://github.com/encryptarun/qwen-api</span></a></li>
+<li><a class="ref-item" href="https://github.com/QwenLM/Qwen-AgentWorld" target="_blank" rel="noopener"><span class="ref-title">Qwen-AgentWorld: Language World Models for General Agents</span><span class="ref-url">https://github.com/QwenLM/Qwen-AgentWorld</span></a></li>
+<li><a class="ref-item" href="https://github.com/QwenLM/Qwen-VL" target="_blank" rel="noopener"><span class="ref-title">The official repo of Qwen-VL (通义千问-VL)</span><span class="ref-url">https://github.com/QwenLM/Qwen-VL</span></a></li>
+<li class="cat">Qwen Code · Documentación</li>
+<li><a class="ref-item" href="https://qwen.ai/qwencode" target="_blank" rel="noopener"><span class="ref-title">Qwen Code is an open-source AI agent</span><span class="ref-url">https://qwen.ai/qwencode</span></a></li>
+<li><a class="ref-item" href="https://qwenlm.github.io/qwen-code-docs/en/users/overview/" target="_blank" rel="noopener"><span class="ref-title">Qwen Code overview | Qwen Code Docs</span><span class="ref-url">https://qwenlm.github.io/qwen-code-docs/en/users/overview/</span></a></li>
+<li><a class="ref-item" href="https://qwenlm.github.io/qwen-code-docs/en/users/quickstart/" target="_blank" rel="noopener"><span class="ref-title">Quickstart | Qwen Code Docs</span><span class="ref-url">https://qwenlm.github.io/qwen-code-docs/en/users/quickstart/</span></a></li>
+<li><a class="ref-item" href="https://qwenlm.github.io/qwen-code-docs/en/users/configuration/settings/" target="_blank" rel="noopener"><span class="ref-title">Qwen Code Docs — Configuration</span><span class="ref-url">https://qwenlm.github.io/qwen-code-docs/en/users/configuration/settings/</span></a></li>
+<li><a class="ref-item" href="https://qwenlm.github.io/qwen-code-docs/en/users/configuration/auth/" target="_blank" rel="noopener"><span class="ref-title">Authentication | Qwen Code Docs</span><span class="ref-url">https://qwenlm.github.io/qwen-code-docs/en/users/configuration/auth/</span></a></li>
+<li><a class="ref-item" href="https://qwenlm.github.io/qwen-code-docs/en/users/configuration/model-providers/" target="_blank" rel="noopener"><span class="ref-title">Model Providers | Qwen Code Docs</span><span class="ref-url">https://qwenlm.github.io/qwen-code-docs/en/users/configuration/model-providers/</span></a></li>
+<li><a class="ref-item" href="https://qwenlm.github.io/qwen-code-docs/en/users/features/auto-mode/" target="_blank" rel="noopener"><span class="ref-title">Auto Mode | Qwen Code Docs</span><span class="ref-url">https://qwenlm.github.io/qwen-code-docs/en/users/features/auto-mode/</span></a></li>
+<li><a class="ref-item" href="https://qwenlm.github.io/qwen-code-docs/en/users/features/checkpointing/" target="_blank" rel="noopener"><span class="ref-title">Checkpointing | Qwen Code Docs</span><span class="ref-url">https://qwenlm.github.io/qwen-code-docs/en/users/features/checkpointing/</span></a></li>
+<li><a class="ref-item" href="https://qwenlm.github.io/qwen-code-docs/ru/users/features/skills/" target="_blank" rel="noopener"><span class="ref-title">Agent Skills | Qwen Code Docs</span><span class="ref-url">https://qwenlm.github.io/qwen-code-docs/ru/users/features/skills/</span></a></li>
+<li><a class="ref-item" href="https://qwenlm.github.io/qwen-code-docs/en/users/features/arena/" target="_blank" rel="noopener"><span class="ref-title">Agent Arena | Qwen Code Docs</span><span class="ref-url">https://qwenlm.github.io/qwen-code-docs/en/users/features/arena/</span></a></li>
+<li><a class="ref-item" href="https://qwenlm.github.io/qwen-code-docs/en/users/integration-github-action/" target="_blank" rel="noopener"><span class="ref-title">GitHub Actions — Qwen Code Docs</span><span class="ref-url">https://qwenlm.github.io/qwen-code-docs/en/users/integration-github-action/</span></a></li>
+<li><a class="ref-item" href="https://qwenlm.github.io/qwen-code-docs/en/users/integration-vscode/" target="_blank" rel="noopener"><span class="ref-title">Visual Studio Code — Qwen Code Docs</span><span class="ref-url">https://qwenlm.github.io/qwen-code-docs/en/users/integration-vscode/</span></a></li>
+<li><a class="ref-item" href="https://qwenlm.github.io/qwen-code-docs/en/developers/tools/web-search/" target="_blank" rel="noopener"><span class="ref-title">Web Search | Qwen Code Docs</span><span class="ref-url">https://qwenlm.github.io/qwen-code-docs/en/developers/tools/web-search/</span></a></li>
+<li><a class="ref-item" href="https://qwenlm.github.io/qwen-code-docs/en/users/support/troubleshooting/" target="_blank" rel="noopener"><span class="ref-title">Troubleshooting | Qwen Code Docs</span><span class="ref-url">https://qwenlm.github.io/qwen-code-docs/en/users/support/troubleshooting/</span></a></li>
+<li><a class="ref-item" href="https://qwenlm.github.io/qwen-code-docs/en/blog/" target="_blank" rel="noopener"><span class="ref-title">Qwen Code Blog: AI Coding Updates and Guides</span><span class="ref-url">https://qwenlm.github.io/qwen-code-docs/en/blog/</span></a></li>
+<li><a class="ref-item" href="https://www.datacamp.com/tutorial/qwen-code" target="_blank" rel="noopener"><span class="ref-title">Qwen Code CLI: A Guide With Examples — DataCamp</span><span class="ref-url">https://www.datacamp.com/tutorial/qwen-code</span></a></li>
+<li class="cat">Análisis, benchmarks y guías de terceros</li>
+<li><a class="ref-item" href="https://openrouter.ai/qwen/qwen3.8-max" target="_blank" rel="noopener"><span class="ref-title">Qwen3.8 Max — API Pricing &amp; Benchmarks — OpenRouter</span><span class="ref-url">https://openrouter.ai/qwen/qwen3.8-max</span></a></li>
+<li><a class="ref-item" href="https://openrouter.ai/qwen/qwen3.8-27b" target="_blank" rel="noopener"><span class="ref-title">Qwen: Qwen3.8 27B — API Pricing &amp; Benchmarks — OpenRouter</span><span class="ref-url">https://openrouter.ai/qwen/qwen3.8-27b</span></a></li>
+<li><a class="ref-item" href="https://www.datacamp.com/blog/qwen3-8-max" target="_blank" rel="noopener"><span class="ref-title">Qwen3.8-Max: Features, Benchmarks, and Pricing — DataCamp</span><span class="ref-url">https://www.datacamp.com/blog/qwen3-8-max</span></a></li>
+<li><a class="ref-item" href="https://www.mindstudio.ai/blog/qwen-3-8-max-benchmarks-explained" target="_blank" rel="noopener"><span class="ref-title">Qwen 3.8 Max Benchmarks: Where It Really Ranks vs Claude and GPT-5.6</span><span class="ref-url">https://www.mindstudio.ai/blog/qwen-3-8-max-benchmarks-explained</span></a></li>
+<li><a class="ref-item" href="https://www.mindstudio.ai/blog/qwen-3-8-max-hands-on-testing" target="_blank" rel="noopener"><span class="ref-title">Qwen 3.8 Max Tested: Coding, Front-End Design — MindStudio</span><span class="ref-url">https://www.mindstudio.ai/blog/qwen-3-8-max-hands-on-testing</span></a></li>
+<li><a class="ref-item" href="https://www.spheron.network/blog/deploy-qwen3-8-max-gpu-cloud/" target="_blank" rel="noopener"><span class="ref-title">Qwen3.8 Max GPU Requirements: VRAM and Cluster Sizing (2026)</span><span class="ref-url">https://www.spheron.network/blog/deploy-qwen3-8-max-gpu-cloud/</span></a></li>
+<li><a class="ref-item" href="https://www.spheron.network/blog/qwen-api-pricing-vs-self-hosted-llms-cost-privacy-2026/" target="_blank" rel="noopener"><span class="ref-title">Qwen API Pricing vs Self-Hosted LLMs — Spheron</span><span class="ref-url">https://www.spheron.network/blog/qwen-api-pricing-vs-self-hosted-llms-cost-privacy-2026/</span></a></li>
+<li><a class="ref-item" href="https://alibaba-cloud.medium.com/qwen3-8-max-a-new-bar-for-coding-and-cowork-b1ed265e03f0" target="_blank" rel="noopener"><span class="ref-title">Qwen3.8-Max: A New Bar for Coding and Cowork — Alibaba Cloud Medium</span><span class="ref-url">https://alibaba-cloud.medium.com/qwen3-8-max-a-new-bar-for-coding-and-cowork-b1ed265e03f0</span></a></li>
+<li><a class="ref-item" href="https://kie.ai/blog/qwen-3-8-27b-27b-dense-multimodal-local-model" target="_blank" rel="noopener"><span class="ref-title">Qwen 3.8 27B Release: A Deep Dive — kie.ai</span><span class="ref-url">https://kie.ai/blog/qwen-3-8-27b-27b-dense-multimodal-local-model</span></a></li>
+<li><a class="ref-item" href="https://kie.ai/blog/what-is-qwen3-8-max" target="_blank" rel="noopener"><span class="ref-title">What Is Qwen3.8-Max? Alibaba's 2.4T Flagship — kie.ai</span><span class="ref-url">https://kie.ai/blog/what-is-qwen3-8-max</span></a></li>
+<li><a class="ref-item" href="https://gptproto.com/news/what-is-qwen-3.8-max" target="_blank" rel="noopener"><span class="ref-title">What Is Qwen 3.8 Max? API, Specs &amp; Open Weights</span><span class="ref-url">https://gptproto.com/news/what-is-qwen-3.8-max</span></a></li>
+<li><a class="ref-item" href="https://gptproto.com/model/qwen/qwen3.8-max" target="_blank" rel="noopener"><span class="ref-title">10% Off Qwen 3.8 Max API for Coding &amp; Agents — gptproto</span><span class="ref-url">https://gptproto.com/model/qwen/qwen3.8-max</span></a></li>
+<li><a class="ref-item" href="https://gptproto.com/blog/qwen-3-8-max-vs-qwen-3-7-max" target="_blank" rel="noopener"><span class="ref-title">Qwen 3.8 Max vs Qwen 3.7 Max: Which Is Better for Coding? — gptproto</span><span class="ref-url">https://gptproto.com/blog/qwen-3-8-max-vs-qwen-3-7-max</span></a></li>
+<li><a class="ref-item" href="https://www.eesel.ai/blog/qwen38-max-review" target="_blank" rel="noopener"><span class="ref-title">Qwen 3.8 Max review: Alibaba's 2.4T flagship, tested (2026)</span><span class="ref-url">https://www.eesel.ai/blog/qwen38-max-review</span></a></li>
+<li><a class="ref-item" href="https://www.eesel.ai/blog/how-to-access-qwen38-max" target="_blank" rel="noopener"><span class="ref-title">How to access Qwen 3.8 Max: 5 routes and what each bills</span><span class="ref-url">https://www.eesel.ai/blog/how-to-access-qwen38-max</span></a></li>
+<li><a class="ref-item" href="https://developer.puter.com/tutorials/how-to-get-qwen-api-key/" target="_blank" rel="noopener"><span class="ref-title">How to Get a Qwen API Key: A Step-by-Step Guide</span><span class="ref-url">https://developer.puter.com/tutorials/how-to-get-qwen-api-key/</span></a></li>
+<li><a class="ref-item" href="https://techjacksolutions.com/ai-tools/qwen/qwen-api-guide/" target="_blank" rel="noopener"><span class="ref-title">Qwen API Guide: Cloud Integration &amp; SDK Reference (2026)</span><span class="ref-url">https://techjacksolutions.com/ai-tools/qwen/qwen-api-guide/</span></a></li>
+<li><a class="ref-item" href="https://apidog.com/blog/qwen-3-8-api/" target="_blank" rel="noopener"><span class="ref-title">How to Use the Qwen 3.8 API — Apidog</span><span class="ref-url">https://apidog.com/blog/qwen-3-8-api/</span></a></li>
+<li><a class="ref-item" href="https://apidog.com/blog/qwen-3-8-benchmarks/" target="_blank" rel="noopener"><span class="ref-title">Qwen 3.8 Benchmarks: What Alibaba's Table Shows — Apidog</span><span class="ref-url">https://apidog.com/blog/qwen-3-8-benchmarks/</span></a></li>
+<li><a class="ref-item" href="https://developers.cloudflare.com/ai/models/alibaba/qwen3.8-max/" target="_blank" rel="noopener"><span class="ref-title">Qwen 3.8 Max (Alibaba) — Cloudflare AI Docs</span><span class="ref-url">https://developers.cloudflare.com/ai/models/alibaba/qwen3.8-max/</span></a></li>
+<li><a class="ref-item" href="https://developers.cloudflare.com/workers-ai/models/qwen3.8-27b/" target="_blank" rel="noopener"><span class="ref-title">qwen3.8-27b — Cloudflare Workers AI</span><span class="ref-url">https://developers.cloudflare.com/workers-ai/models/qwen3.8-27b/</span></a></li>
+<li><a class="ref-item" href="https://vercel.com/ai-gateway/models/qwen3.8-max/api" target="_blank" rel="noopener"><span class="ref-title">Qwen 3.8 Max API — Vercel AI Gateway</span><span class="ref-url">https://vercel.com/ai-gateway/models/qwen3.8-max/api</span></a></li>
+<li><a class="ref-item" href="https://itsfuad.medium.com/understanding-server-sent-events-sse-with-node-js-3e881c533081" target="_blank" rel="noopener"><span class="ref-title">Understanding Server-Sent Events (SSE) with Node.js — Medium</span><span class="ref-url">https://itsfuad.medium.com/understanding-server-sent-events-sse-with-node-js-3e881c533081</span></a></li>
+<li><a class="ref-item" href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status" target="_blank" rel="noopener"><span class="ref-title">HTTP response status codes — MDN Web Docs</span><span class="ref-url">https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status</span></a></li>
+<li><a class="ref-item" href="https://www.latent.space/p/ainews-qwen-38-max24t-and-27b-new" target="_blank" rel="noopener"><span class="ref-title">[AINews] Qwen 3.8 Max (2.4T) and 27B — Latent Space</span><span class="ref-url">https://www.latent.space/p/ainews-qwen-38-max24t-and-27b-new</span></a></li>
+<li><a class="ref-item" href="https://openlm.ai/qwen3.8/" target="_blank" rel="noopener"><span class="ref-title">Qwen3.8 | OpenLM.ai</span><span class="ref-url">https://openlm.ai/qwen3.8/</span></a></li>
+<li><a class="ref-item" href="https://docs.nvidia.com/nim/large-language-models/2.0.10/get-started/advanced/get-started-qwen3.8.html" target="_blank" rel="noopener"><span class="ref-title">Get Started with Qwen3.8-2.4T-A95B — NVIDIA NIM</span><span class="ref-url">https://docs.nvidia.com/nim/large-language-models/2.0.10/get-started/advanced/get-started-qwen3.8.html</span></a></li>
+<li><a class="ref-item" href="https://www.marktechpost.com/2026/08/03/alibaba-qwen-releases-qwen3-8-max/" target="_blank" rel="noopener"><span class="ref-title">Alibaba Qwen Releases Qwen3.8-Max: A 2.4 Trillion Parameter Model — MarkTechPost</span><span class="ref-url">https://www.marktechpost.com/2026/08/03/alibaba-qwen-releases-qwen3-8-max/</span></a></li>
+<li><a class="ref-item" href="https://aihubmix.com/model/qwen3.8-max-preview" target="_blank" rel="noopener"><span class="ref-title">Qwen3.8 Max Preview API — $0.338/M In, $1.014/M Out — AIHubMix</span><span class="ref-url">https://aihubmux.com/model/qwen3.8-max-preview</span></a></li>
+<li><a class="ref-item" href="https://simonw.substack.com/p/qwen-38-27b-is-excellent-but-it-defaults" target="_blank" rel="noopener"><span class="ref-title">Qwen 3.8 27B is excellent, but it defaults to wildly overthinking — Simon Willison</span><span class="ref-url">https://simonw.substack.com/p/qwen-38-27b-is-excellent-but-it-defaults</span></a></li>
+<li class="cat">Vídeos</li>
+<li><a class="ref-item" href="https://www.youtube.com/watch?v=GrTVmMZfM6A" target="_blank" rel="noopener"><span class="ref-title">Qwen 3.8 Max (Final Version Review &amp; Free Ways) — YouTube</span><span class="ref-url">https://www.youtube.com/watch?v=GrTVmMZfM6A</span></a></li>
+<li><a class="ref-item" href="https://www.youtube.com/watch?v=wijvCBmzVvE" target="_blank" rel="noopener"><span class="ref-title">How to Use Qwen AI API for Free — YouTube</span><span class="ref-url">https://www.youtube.com/watch?v=wijvCBmzVvE</span></a></li>
+<li><a class="ref-item" href="https://www.youtube.com/watch?v=i_VuXJgyRrg" target="_blank" rel="noopener"><span class="ref-title">Qwen 3.8 Max FREE API Access! No Credit Card? — YouTube</span><span class="ref-url">https://www.youtube.com/watch?v=i_VuXJgyRrg</span></a></li>
+<li><a class="ref-item" href="https://www.youtube.com/watch?v=QmB2qxcQx88" target="_blank" rel="noopener"><span class="ref-title">Alibaba Cloud Model Studio Full Tutorial: Build an AI Agent — YouTube</span><span class="ref-url">https://www.youtube.com/watch?v=QmB2qxcQx88</span></a></li>
+<li><a class="ref-item" href="https://www.youtube.com/watch?v=6FD5Wbmijf8" target="_blank" rel="noopener"><span class="ref-title">Qwen Code Full Tutorial | Settings.json, Token Plans &amp; CLI — YouTube</span><span class="ref-url">https://www.youtube.com/watch?v=6FD5Wbmijf8</span></a></li>
+<li><a class="ref-item" href="https://www.youtube.com/watch?v=RL-gRHfGGY8" target="_blank" rel="noopener"><span class="ref-title">Qwen 3.8 Max Developer Overview in 2 Minutes! — YouTube</span><span class="ref-url">https://www.youtube.com/watch?v=RL-gRHfGGY8</span></a></li>
+<li><a class="ref-item" href="https://www.youtube.com/watch?v=DAnTDwqWxPY" target="_blank" rel="noopener"><span class="ref-title">Qwen 3.8 27B (Fully Tested on Local Mac 48GB) + Hermes — YouTube</span><span class="ref-url">https://www.youtube.com/watch?v=DAnTDwqWxPY</span></a></li>
+<li><a class="ref-item" href="https://www.youtube.com/watch?v=z64J6bC16iQ" target="_blank" rel="noopener"><span class="ref-title">Qwen 3.8 27B Reasoning Levels Tested — Not What I Expected — YouTube</span><span class="ref-url">https://www.youtube.com/watch?v=z64J6bC16iQ</span></a></li>
+<li><a class="ref-item" href="https://www.youtube.com/watch?v=_fKg3apyWhc" target="_blank" rel="noopener"><span class="ref-title">Qwen 3.8 Max Tested: Coding, Front-End Design — YouTube</span><span class="ref-url">https://www.youtube.com/watch?v=_fKg3apyWhc</span></a></li>
+<li><a class="ref-item" href="https://www.youtube.com/watch?v=SmjOE7rQ6yc" target="_blank" rel="noopener"><span class="ref-title">Qwen 3.8 Max (New Version) &amp; NEW FREE TIER — YouTube</span><span class="ref-url">https://www.youtube.com/watch?v=SmjOE7rQ6yc</span></a></li>
+</ul>
+</section>
+
+<!-- ============ CRÉDITOS ============ -->
+<section class="page" id="page-creditos">
+<div class="sec-head"><span class="tag">Créditos</span><h2>★ Créditos del Tutorial</h2><p>Autoría, fecha de publicación y propósito educativo de este material.</p></div>
+<div class="cover-wrap" id="creditsSvg" aria-label="Portada animada (misma ilustración que en Inicio)"></div>
+<div class="credits-card">
+<p style="color:var(--muted);font-size:.8rem;letter-spacing:.2em;text-transform:uppercase">Tutorial</p>
+<h3 style="font-size:1.25rem;color:#fff">Dominando la API de Qwen 3.8 Max</h3>
+<p style="color:var(--muted);font-size:.9rem">Guía Definitiva para Desarrolladores · Aplicaciones y Agentes de IA</p>
+<div class="author">Rubén Sbarsky</div>
+<div class="role">Autor · Créditos del tutorial</div>
+<div class="chips" style="margin-top:16px">
+<span class="chip">📅 Fecha: <strong style="color:#fff">21/08/2026</strong></span>
+<span class="chip">🕗 Hora: <strong style="color:#fff">08:32:47</strong></span>
+</div>
+<p style="color:#b8c7de;font-size:.88rem;margin-top:16px">📚 Este tutorial se publica <strong>exclusivamente con fines educativos y de divulgación</strong>. La información técnica procede del documento fuente proporcionado.</p>
+<p class="latin">Fiat iustitia, ruat caelum.</p>
+</div>
+</section>
+
+</main>
+
+<button id="btnTop" aria-label="Volver arriba" title="Volver arriba" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
+
+<footer>
+<p>📚 Tutorial solo con fines Educativos y Divulgación</p>
+<p>👨‍💻 Créditos: Rubén Sbarsky</p>
+<p>📅 Fecha: 21/08/2026 · Hora: 08:32:47</p>
+<p class="lat">Fiat iustitia, ruat caelum.</p>
+</footer>
+
+<script>
+/* ===== SVG de CRÉDITOS: reutiliza exactamente el mismo SVG de HOME vía DOM ===== */
+function mountCreditsSvg(){
+  try{
+    var src=document.querySelector('#page-home svg.portada');
+    var host=document.getElementById('creditsSvg');
+    if(!src||!host) return;
+    host.innerHTML=src.outerHTML;
+    applyMotionPref();
+  }catch(err){}
+}
+
+/* ===== prefers-reduced-motion: pausa las animaciones SMIL ===== */
+function applyMotionPref(){
+  try{
+    if(!window.matchMedia) return;
+    if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var svgs=document.querySelectorAll('svg.portada');
+    for(var s=0;s<svgs.length;s++){
+      if(typeof svgs[s].pauseAnimations==='function'){ svgs[s].pauseAnimations(); }
+    }
+  }catch(err){}
+}
+
+/* ===== Barra de progreso ===== */
+function updateProgress(){
+  try{
+    var doc=document.documentElement;
+    var max=doc.scrollHeight-doc.clientHeight;
+    var pct=max>0?(doc.scrollTop/max)*100:0;
+    var bar=document.getElementById('progressBar');
+    if(bar){ bar.style.width=pct+'%'; }
+    var bt=document.getElementById('btnTop');
+    if(bt){ if(doc.scrollTop>400){ bt.classList.add('show'); } else { bt.classList.remove('show'); } }
+  }catch(err){}
+}
+window.addEventListener('scroll',updateProgress,{passive:true});
+window.addEventListener('resize',updateProgress);
+
+/* ===== Calculadora de costes ===== */
+function calcCost(){
+  try{
+    var ti=parseFloat(document.getElementById('calcIn').value)||0;
+    var to=parseFloat(document.getElementById('calcOutT').value)||0;
+    var ci=ti/1e6*2.00, co=to/1e6*6.00, total=ci+co;
+    document.getElementById('calcResult').textContent=
+      'Entrada: '+ti.toLocaleString('es-ES')+' tokens × $2.00/M = $'+ci.toFixed(6)+
+      '\nSalida:  '+to.toLocaleString('es-ES')+' tokens × $6.00/M = $'+co.toFixed(6)+
+      '\n────────────────────────────────'+
+      '\nCOSTE TOTAL ≈ $'+total.toFixed(6)+
+      '\n\nNota: el razonamiento consume tokens de entrada (reasoning_effort).';
+  }catch(err){}
+}
+
+/* ===== Buscador de referencias ===== */
+(function(){
+  try{
+    var refSearch=document.getElementById('refSearch');
+    if(refSearch){
+      refSearch.addEventListener('input',function(){
+        var q=refSearch.value.toLowerCase();
+        var items=document.querySelectorAll('#refList > li');
+        for(var r=0;r<items.length;r++){
+          var li=items[r];
+          if(li.classList.contains('cat')){ li.style.display=''; continue; }
+          li.style.display=(li.textContent.toLowerCase().indexOf(q)>-1)?'':'none';
+        }
+      });
+    }
+    mountCreditsSvg();
+    updateProgress();
+  }catch(err){}
+})();
+</script>
+</body>
+</html>
